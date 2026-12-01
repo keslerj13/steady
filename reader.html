@@ -187,6 +187,8 @@
   .libHead h1{font:600 22px/1.1 Georgia,serif; margin:0; color:var(--ink); min-width:0;}
   .libActions{display:flex; gap:8px; align-items:center; flex:0 0 auto;}
   .libHead .btn.primary{padding:9px 13px; font-size:14px; white-space:nowrap;}
+  .btn.busy{opacity:.55; pointer-events:none;}
+  #addStatus{color:var(--ink-dim); font-size:13px; margin:10px 2px 4px; line-height:1.5;}
   #libHint{color:var(--ink-dim); font-size:13px; margin:10px 2px 4px; line-height:1.5;}
   .shelf{margin:16px 0; border-radius:12px; padding:6px 8px 10px; transition:background .12s, outline-color .12s; outline:2px dashed transparent;}
   .shelf.dragover{background:rgba(107,181,189,.16); outline-color:var(--accent);}
@@ -262,6 +264,7 @@
          books on multiple devices. The app validates the chosen file itself and explains nicely. -->
     <input id="epubFile" type="file" hidden>
   </div>
+  <div id="addStatus" class="hidden"></div>
   <div id="libHint" class="hidden">Add an EPUB or PDF to begin. Tap a cover to read; tap <b>⋯</b> to move it between shelves.</div>
   <div class="shelf" data-shelf="reading"><h2>Reading</h2><div class="shelfBooks"></div></div>
   <div class="shelf" data-shelf="tbr"><h2>To read</h2><div class="shelfBooks"></div></div>
@@ -876,7 +879,17 @@ async function showCover(){
    Library — persistent books + shelves (IndexedDB)
    ============================================================ */
 const DB_NAME = 'steady-reader-db', STORE = 'books';
+// One shared connection (this used to open a new, never-closed connection on every call).
+let dbPromise = null;
 function idb(){
+  if (!dbPromise) dbPromise = idbOpen().then(db => {
+    db.onversionchange = () => { db.close(); dbPromise = null; };
+    db.onclose = () => { dbPromise = null; };
+    return db;
+  }, e => { dbPromise = null; throw e; });
+  return dbPromise;
+}
+function idbOpen(){
   return new Promise((res, rej) => {
     const r = indexedDB.open(DB_NAME, 3);
     r.onupgradeneeded = e => {
@@ -938,8 +951,30 @@ const genId = () => 'b' + Date.now().toString(36) + Math.round(Math.random() * 1
 const COVER_COLORS = ['#4a5d6b','#6b4a52','#4a6b57','#6b5f3a','#513a6b','#3a5b6b','#6b4a3a','#455a45','#734a4a','#3a4a6b'];
 function coverColor(t){ let h = 0; for (const c of (t || 'x')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COVER_COLORS[h % COVER_COLORS.length]; }
 
+let adding = false;
+function setAdding(on, msg){
+  adding = on;
+  const lbl = document.querySelector('label[for="epubFile"]');
+  lbl.classList.toggle('busy', on); lbl.textContent = on ? 'Adding…' : '＋ Add book';
+  $('epubFile').disabled = on;
+  const st = $('addStatus'); st.textContent = msg || ''; st.classList.toggle('hidden', !msg);
+}
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
 async function addBookFromFile(file){
-  try {
+  if (adding) return;
+  const mb = Math.max(1, Math.round((file.size || 0) / 1048576));
+  setAdding(true, `Adding “${file.name}” (${mb} MB)… keep the app open.`);
+  try { await withTimeout(addBookFromFileInner(file), 240000,
+    'it took too long to read. If the file is in Google Drive/iCloud, download it to the device first, then try again.'); }
+  catch(err){
+    let msg = (err && (err.message || err.name)) || String(err);
+    if (err && err.name === 'QuotaExceededError') msg = 'the device ran out of storage space for Steady. Remove a book or free up space, then try again.';
+    alert('Couldn’t add that book: ' + msg);
+  }
+  finally { setAdding(false); }
+}
+async function addBookFromFileInner(file){
+  {
     const id = genId();
     const fileBuf = await file.arrayBuffer();     // stored as an ArrayBuffer — survives IndexedDB round-trips
     let title, author = '', format = 'epub', coverBuf = null, coverType = 'image/jpeg';
@@ -961,7 +996,7 @@ async function addBookFromFile(file){
     await dbPut({ id, title, author, format, hasCover: !!(coverBuf && coverBuf.byteLength),
       color: coverColor(title), shelf: 'tbr', addedAt: Date.now(), pos: null });
     await renderLibrary();
-  } catch(err){ alert('Couldn’t add that book: ' + (err.message || err)); }
+  }
 }
 
 async function renderLibrary(){

@@ -126,6 +126,8 @@
   .seg .segadd{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; min-width:40px; padding:9px 12px; background:transparent; border:1px dashed var(--line); color:var(--dim); border-radius:10px; font-size:15px; cursor:pointer;}
 
   /* Playlist */
+  .file-btn.busy{opacity:.45; pointer-events:none;}
+  .add-status{margin-top:10px; font-size:13px; color:var(--dim); line-height:1.45;}
   .file-btn{display:inline-flex; align-items:center; gap:8px; background:var(--panel2); border:1px solid var(--line); color:var(--text); padding:11px 14px; border-radius:12px; font-size:14px; cursor:pointer;}
   .file-btn.primary{background:var(--accent); border-color:var(--accent); color:#0b1220; font-weight:600;}
   .hint{color:var(--dim); font-size:12px; margin-top:10px;}
@@ -300,6 +302,7 @@
       <label class="file-btn" for="filePick">＋ Add files</label>
       <input id="filePick" type="file" accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.wav,.flac,.opus" multiple hidden />
     </div>
+    <div id="addStatus" class="add-status" hidden></div>
     <ul class="books" id="bookList"><li class="empty">No books yet. Tap “Add a book” and pick a book’s folder. Add as many as you like — each one remembers where you left off.</li></ul>
     <div class="backup-row">
       <button class="file-btn" id="exportBtn" type="button">⬇ Export backup</button>
@@ -345,7 +348,7 @@ const setP = (el, pct) => el.style.setProperty('--p', Math.max(0, Math.min(100, 
 const LS = 'steady.state.v2';
 // Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
 // at the bottom of the page reflects what's actually live.
-const APP_VERSION = 'v36';
+const APP_VERSION = 'v37';
 const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
 let saveTimer = null;
@@ -358,7 +361,19 @@ function persist(){
 // Kept in separate stores so the library list reads only the small records — it
 // never has to load every book's audio just to draw the list.
 const DB_NAME = 'steady-db';
+// ONE shared connection. This used to open a brand-new connection on every read/write and
+// never close it — a 100-chapter import piled up 100+ open connections, which is what made
+// long books stall partway through (short books squeaked by).
+let dbPromise = null;
 function idb(){
+  if (!dbPromise) dbPromise = idbOpen().then(db => {
+    db.onversionchange = () => { db.close(); dbPromise = null; };
+    db.onclose = () => { dbPromise = null; };
+    return db;
+  }, e => { dbPromise = null; throw e; });
+  return dbPromise;
+}
+function idbOpen(){
   return new Promise((res, rej) => {
     const r = indexedDB.open(DB_NAME, 5);
     r.onupgradeneeded = () => {
@@ -645,26 +660,72 @@ async function delBookTracks(bookId, count){
 }
 
 // Add a freshly-picked folder/selection as a NEW book and open it.
+// Shows live progress, can't be double-started, never hangs silently (each chapter write has
+// a time limit), and cleans up after itself if anything fails.
+let adding = false;
+const setAddStatus = m => { const el = $('addStatus'); el.textContent = m || ''; el.hidden = !m; };
+function setAddBusy(on){
+  adding = on;
+  document.querySelectorAll('label[for="folderPick"], label[for="filePick"]').forEach(l => l.classList.toggle('busy', on));
+  $('folderPick').disabled = on; $('filePick').disabled = on;
+}
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+const yieldUI = () => new Promise(r => setTimeout(r, 0));
+const fmtMB = b => (b / 1048576 >= 1024 ? (b / 1073741824).toFixed(1) + ' GB' : Math.round(b / 1048576) + ' MB');
 async function addBook(files){
+  if (adding) return;
   const all = Array.from(files);
   let arr = all.filter(isAudio);
   if (!arr.length){ if (files.length) alert('No audio files found in that selection.'); return; }
   arr.sort((a,b) => comparePaths(pathOf(a), pathOf(b)));
   const id = genId();
-  // place new books at the top of the shelf
-  const existing = await idbAll('meta');
-  const minOrder = existing.reduce((mn,m) => Math.min(mn, m.order != null ? m.order : -(m.addedAt||0)), 0);
-  const meta = {
-    id, title: bookTitle(arr), addedAt: Date.now(), order: minOrder - 1,
-    count: arr.length, index: 0, time: 0, cover: pickCover(all) || null
-  };
-  await putBookTracks(id, arr.map(f => ({ name:f.name, path:pathOf(f), blob:f })));
-  await idbPut('covers', id, all.filter(isImage));   // all candidate images, for the cover picker
-  await idbPut('meta', id, meta);
-  await renderLibrary();
-  // Only jump the player to the new book if nothing is loaded yet. If she's already
-  // listening to a book, leave it playing — the new book just appears in the library.
-  if (!active) await openBook(id);
+  let written = 0;
+  setAddBusy(true);
+  try {
+    // Space check up front, so a too-big book fails in one second with a clear reason
+    // instead of grinding for minutes and dying halfway.
+    const need = arr.reduce((n, f) => n + (f.size || 0), 0);
+    setAddStatus(`Adding ${arr.length} chapter${arr.length>1?'s':''} (${fmtMB(need)})…`);
+    if (navigator.storage && navigator.storage.estimate){
+      try {
+        const { quota, usage } = await navigator.storage.estimate();
+        if (quota && need > (quota - (usage || 0)) * 0.95)
+          throw new Error(`this book is ${fmtMB(need)}, but only about ${fmtMB(Math.max(0, quota - (usage||0)))} of storage is free for Steady. Remove a book or free up space on the device, then try again.`);
+      } catch(e){ if (e.message && e.message.startsWith('this book')) throw e; }
+    }
+    // place new books at the top of the shelf
+    const existing = await idbAll('meta');
+    const minOrder = existing.reduce((mn,m) => Math.min(mn, m.order != null ? m.order : -(m.addedAt||0)), 0);
+    const meta = {
+      id, title: bookTitle(arr), addedAt: Date.now(), order: minOrder - 1,
+      count: arr.length, index: 0, time: 0, cover: pickCover(all) || null
+    };
+    for (let i = 0; i < arr.length; i++){
+      const f = arr[i];
+      setAddStatus(`Adding “${meta.title}” — chapter ${i+1} of ${arr.length} (${Math.round(i/arr.length*100)}%). Keep the app open.`);
+      await yieldUI();   // let the progress text paint
+      await withTimeout(idbPut('tracks', trackKey(id, i), { name:f.name, path:pathOf(f), blob:f }),
+        180000, `saving chapter ${i+1} (“${f.name}”) stalled. If the files are in Google Drive/iCloud, download them to the device first, then add the book again.`);
+      written = i + 1;
+    }
+    setAddStatus('Finishing up…');
+    await idbPut('covers', id, all.filter(isImage));   // all candidate images, for the cover picker
+    await idbPut('meta', id, meta);                    // written LAST: a book only exists once it's complete
+    setAddStatus('');
+    await renderLibrary();
+    // Only jump the player to the new book if nothing is loaded yet. If she's already
+    // listening to a book, leave it playing — the new book just appears in the library.
+    if (!active) await openBook(id);
+  } catch(err){
+    setAddStatus('');
+    // Drop the half-written chapters so a failed import doesn't quietly eat storage.
+    for (let i = 0; i < written; i++) await idbDel('tracks', trackKey(id, i)).catch(()=>{});
+    let msg = (err && (err.message || err.name)) || String(err);
+    if (err && err.name === 'QuotaExceededError') msg = 'the device ran out of storage space for Steady. Remove a book or free up space, then try again.';
+    alert('Couldn’t add that book: ' + msg);
+  } finally {
+    setAddBusy(false);
+  }
 }
 
 // Open a saved book: load its files and resume at its saved position (no autoplay).
@@ -1207,8 +1268,8 @@ seek.addEventListener('change', () => {
 
 // ---------- UI: add books ----------
 // reset .value so re-picking the same folder still fires 'change'
-$('filePick').addEventListener('change', e => { addBook(e.target.files); e.target.value=''; });
-$('folderPick').addEventListener('change', e => { addBook(e.target.files); e.target.value=''; });
+$('filePick').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value=''; addBook(fs); });
+$('folderPick').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value=''; addBook(fs); });
 $('clearBtn').onclick = () => { if (active) deleteBook(active.id, active.title); };
 
 // ---------- backup: export / import everything ----------
