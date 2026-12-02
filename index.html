@@ -295,12 +295,12 @@
   <!-- LIBRARY -->
   <div class="card">
     <div class="cardhead"><h2>Bookshelf</h2><button class="info-btn" type="button" aria-label="About the library" aria-expanded="false">i</button></div>
-    <div class="info" hidden>Add a whole book <b>folder</b> (sub-folders and cover art are pulled in automatically) or loose files. Tap a book to open it — each one remembers where you left off. Drag <b>⠿</b> to reorder, <b>✎</b> to rename, <b>✕</b> to remove. <b>Export backup</b> saves everything (books + your place) to a file you can move to another device and <b>Import</b> there.</div>
+    <div class="info" hidden>Add a whole book <b>folder</b> (sub-folders and cover art are pulled in automatically) or loose files. <b>On iPhone</b> (which can’t pick folders): in the Files app, long-press the book’s folder → <b>Compress</b>, then tap <b>＋ Add files</b> and pick the <b>.zip</b> — every sub-folder comes along. Tap a book to open it — each one remembers where you left off. Drag <b>⠿</b> to reorder, <b>✎</b> to rename, <b>✕</b> to remove. <b>Export backup</b> saves everything (books + your place) to a file you can move to another device and <b>Import</b> there.</div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
       <label class="file-btn primary" for="folderPick">📁 Add a book (folder)</label>
       <input id="folderPick" type="file" webkitdirectory directory multiple hidden />
-      <label class="file-btn" for="filePick">＋ Add files</label>
-      <input id="filePick" type="file" accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.wav,.flac,.opus" multiple hidden />
+      <label class="file-btn" for="filePick">＋ Add files or .zip</label>
+      <input id="filePick" type="file" accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.wav,.flac,.opus,.zip,application/zip" multiple hidden />
     </div>
     <div id="addStatus" class="add-status" hidden></div>
     <ul class="books" id="bookList"><li class="empty">No books yet. Tap “Add a book” and pick a book’s folder. Add as many as you like — each one remembers where you left off.</li></ul>
@@ -348,7 +348,7 @@ const setP = (el, pct) => el.style.setProperty('--p', Math.max(0, Math.min(100, 
 const LS = 'steady.state.v2';
 // Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
 // at the bottom of the page reflects what's actually live.
-const APP_VERSION = 'v38';
+const APP_VERSION = 'v39';
 const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
 let saveTimer = null;
@@ -686,6 +686,87 @@ async function delBookTracks(bookId, count){
   await idbDel('tracks', bookId);   // also clear any legacy single-record
 }
 
+// ---------- .zip support (how iPhone users add a multi-folder book) ----------
+// iOS can't pick a folder, but the Files app can Compress one into a .zip. We read the zip
+// LAZILY with File.slice(): only its small directory is loaded up front, and each chapter is
+// pulled out one at a time while it's being saved — a 1 GB zip never sits in memory at once.
+// Stored (uncompressed) entries are zero-copy slices; deflated ones stream through
+// DecompressionStream. Handles zip64 (books over 4 GB) and skips macOS "__MACOSX" junk.
+const isZip = f => /\.zip$/i.test(f.name || '') || /zip/.test(f.type || '');
+const AUDIO_TYPES = { mp3:'audio/mpeg', m4a:'audio/mp4', m4b:'audio/mp4', mp4:'audio/mp4', aac:'audio/aac',
+  ogg:'audio/ogg', oga:'audio/ogg', opus:'audio/ogg', wav:'audio/wav', flac:'audio/flac', webm:'audio/webm',
+  jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp', gif:'image/gif', bmp:'image/bmp', avif:'image/avif' };
+const typeOfName = n => AUDIO_TYPES[(n.split('.').pop() || '').toLowerCase()] || '';
+const readSlice = async (file, a, b) => new DataView(await file.slice(a, b).arrayBuffer());
+async function listZip(file){
+  const size = file.size, tailLen = Math.min(size, 65557);
+  const tail = await readSlice(file, size - tailLen, size);
+  let e = -1;
+  for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error(`“${file.name}” doesn’t look like a zip file.`);
+  let count = tail.getUint16(e + 10, true), cdSize = tail.getUint32(e + 12, true), cdOff = tail.getUint32(e + 16, true);
+  if (count === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF){          // zip64
+    if (e < 20 || tail.getUint32(e - 20, true) !== 0x07064b50) throw new Error('unsupported zip64 layout');
+    const z64 = Number(tail.getBigUint64(e - 12, true));
+    const r = await readSlice(file, z64, z64 + 56);
+    count = Number(r.getBigUint64(32, true)); cdSize = Number(r.getBigUint64(40, true)); cdOff = Number(r.getBigUint64(48, true));
+  }
+  const cd = await readSlice(file, cdOff, cdOff + cdSize), u8 = new Uint8Array(cd.buffer);
+  const out = [];
+  for (let off = 0, n = 0; n < count && off + 46 <= cdSize; n++){
+    if (cd.getUint32(off, true) !== 0x02014b50) break;
+    const method = cd.getUint16(off + 10, true);
+    let comp = cd.getUint32(off + 20, true), full = cd.getUint32(off + 24, true), local = cd.getUint32(off + 42, true);
+    const nl = cd.getUint16(off + 28, true), xl = cd.getUint16(off + 30, true), cl = cd.getUint16(off + 32, true);
+    const name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nl));
+    for (let x = off + 46 + nl; x + 4 <= off + 46 + nl + xl; ){                       // zip64 extra field
+      const id = cd.getUint16(x, true), len = cd.getUint16(x + 2, true);
+      if (id === 1){ let q = x + 4;
+        if (full === 0xFFFFFFFF){ full = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (comp === 0xFFFFFFFF){ comp = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (local === 0xFFFFFFFF){ local = Number(cd.getBigUint64(q, true)); } }
+      x += 4 + len;
+    }
+    off += 46 + nl + xl + cl;
+    const base = name.split('/').pop();
+    if (!base || name.endsWith('/') || /(^|\/)__MACOSX\//.test(name) || base.startsWith('._') || base.startsWith('.')) continue;
+    out.push({ name, base, method, comp, full, local });
+  }
+  return out;
+}
+async function zipEntryBlob(file, ent){
+  const h = await readSlice(file, ent.local, ent.local + 30);
+  if (h.getUint32(0, true) !== 0x04034b50) throw new Error(`“${ent.base}” is damaged inside the zip.`);
+  const start = ent.local + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+  const raw = file.slice(start, start + ent.comp), type = typeOfName(ent.base);
+  if (ent.method === 0) return new Blob([raw], { type });
+  if (ent.method !== 8) throw new Error(`“${ent.base}” uses a zip compression Steady can’t read (method ${ent.method}).`);
+  if (typeof DecompressionStream === 'undefined') throw new Error('this browser can’t unzip files — update iOS/your browser, or unzip the book first.');
+  const blob = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+  return type ? new Blob([blob], { type }) : blob;
+}
+// Turn picked files into the list addBook works with: zips are opened up (audio entries stay
+// lazy — `zipEntry` — and images are extracted now since they're small, for the cover picker).
+async function expandZips(files){
+  const out = [];
+  for (const f of files){
+    if (!isZip(f)){ out.push(f); continue; }
+    const ents = await listZip(f);
+    // keep the zip's own folders; if everything isn't already under one top folder, use the
+    // zip's name as the book folder so the title comes out right
+    const tops = new Set(ents.map(e => e.name.includes('/') ? e.name.split('/')[0] : ''));
+    const prefix = (tops.size === 1 && !tops.has('')) ? '' : f.name.replace(/\.zip$/i, '') + '/';
+    for (const e of ents){
+      const relativePath = prefix + e.name, type = typeOfName(e.base);
+      if (AUDIO_RE.test(e.base)) out.push({ name: e.base, relativePath, type, size: e.full, zipFile: f, zipEntry: e });
+      else if (IMAGE_RE.test(e.base) && e.full < 15 * 1048576){
+        try { const b = await zipEntryBlob(f, e); const img = new File([b], e.base, { type: b.type }); img.relativePath = relativePath; out.push(img); } catch(err){}
+      }
+    }
+  }
+  return out;
+}
+
 // Add a freshly-picked folder/selection as a NEW book and open it.
 // Shows live progress, can't be double-started, never hangs silently (each chapter write has
 // a time limit), and cleans up after itself if anything fails.
@@ -701,7 +782,13 @@ const yieldUI = () => new Promise(r => setTimeout(r, 0));
 const fmtMB = b => (b / 1048576 >= 1024 ? (b / 1073741824).toFixed(1) + ' GB' : Math.round(b / 1048576) + ' MB');
 async function addBook(files){
   if (adding) return;
-  const all = Array.from(files);
+  let all = Array.from(files);
+  if (all.some(isZip)){
+    setAddBusy(true); setAddStatus('Opening zip…');
+    try { all = await expandZips(all); }
+    catch(err){ setAddStatus(''); setAddBusy(false); alert('Couldn’t open that zip: ' + ((err && err.message) || err)); return; }
+    setAddStatus(''); setAddBusy(false);
+  }
   let arr = all.filter(isAudio);
   if (!arr.length){ if (files.length) alert('No audio files found in that selection.'); return; }
   arr.sort((a,b) => comparePaths(pathOf(a), pathOf(b)));
@@ -731,7 +818,8 @@ async function addBook(files){
       const f = arr[i];
       setAddStatus(`Adding “${meta.title}” — chapter ${i+1} of ${arr.length} (${Math.round(i/arr.length*100)}%). Keep the app open.`);
       await yieldUI();   // let the progress text paint
-      await withTimeout(idbPut('tracks', trackKey(id, i), { name:f.name, path:pathOf(f), blob:f }, 85000),
+      const blob = f.zipEntry ? await withTimeout(zipEntryBlob(f.zipFile, f.zipEntry), 180000, `unzipping “${f.name}” stalled.`) : f;
+      await withTimeout(idbPut('tracks', trackKey(id, i), { name:f.name, path:pathOf(f), blob }, 85000),
         180000, `saving chapter ${i+1} (“${f.name}”) stalled. If the files are in Google Drive/iCloud, download them to the device first, then add the book again.`);
       written = i + 1;
     }
