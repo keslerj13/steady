@@ -348,7 +348,7 @@ const setP = (el, pct) => el.style.setProperty('--p', Math.max(0, Math.min(100, 
 const LS = 'steady.state.v2';
 // Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
 // at the bottom of the page reflects what's actually live.
-const APP_VERSION = 'v37';
+const APP_VERSION = 'v38';
 const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
 let saveTimer = null;
@@ -388,14 +388,41 @@ function idbOpen(){
     r.onerror = () => rej(r.error);
   });
 }
-const tx = (store, mode) => idb().then(db => db.transaction(store, mode).objectStore(store));
-function idbPut(store, key, val){ return tx(store,'readwrite').then(s => new Promise((res,rej)=>{ const t=s.transaction; try { s.put(val,key); } catch(e){ rej(e); return; } t.oncomplete=res; t.onerror=()=>rej(t.error||new Error('database write failed')); t.onabort=()=>rej(t.error||new Error('database write aborted — this device is likely out of storage space')); })); }
-function idbGet(store, key){ return tx(store,'readonly').then(s => new Promise((res,rej)=>{ const rq=s.get(key); rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); })); }
-function idbDel(store, key){ return tx(store,'readwrite').then(s => new Promise((res,rej)=>{ const t=s.transaction; s.delete(key); t.oncomplete=res; t.onerror=()=>rej(t.error); })); }
-function idbAll(store){ return tx(store,'readonly').then(s => new Promise((res,rej)=>{ const rq=s.getAll(); rq.onsuccess=()=>res(rq.result||[]); rq.onerror=()=>rej(rq.error); })); }
-function idbEntries(store){ return idb().then(db => new Promise((res,rej)=>{ const t=db.transaction(store,'readonly'), os=t.objectStore(store), vq=os.getAll(), kq=os.getAllKeys(); t.oncomplete=()=>res((kq.result||[]).map((k,i)=>({key:k, value:vq.result[i]}))); t.onerror=()=>rej(t.error); })); }
+// Run one IndexedDB transaction, self-healing. iOS silently kills a page's database connection
+// while the app is in the background; after that, requests on the old connection either throw,
+// error, or simply NEVER answer. So: every operation has a time limit, and any failure drops the
+// cached connection and retries once on a fresh one. (v37 cached the connection without this —
+// on iPhone every later save silently failed, so the saved place froze at an old chapter.)
+// body(store) queues the requests and returns a function that yields the result on completion.
+function resetDb(){ const p = dbPromise; dbPromise = null; if (p) p.then(db => { try { db.close(); } catch(e){} }, () => {}); }
+function dbOp(storeName, mode, body, ms){
+  ms = ms || 20000;
+  const attempt = () => idb().then(db => new Promise((res, rej) => {
+    let t, get;
+    const timer = setTimeout(() => rej(new Error('storage didn’t respond')), ms);
+    const fail = e => { clearTimeout(timer); rej(e); };
+    try { t = db.transaction(storeName, mode); get = body(t.objectStore(storeName)); } catch(e){ fail(e); return; }
+    t.oncomplete = () => { clearTimeout(timer); try { res(get ? get() : undefined); } catch(e){ rej(e); } };
+    t.onerror = () => fail(t.error || new Error('database operation failed'));
+    t.onabort = () => fail(t.error || new Error('database write aborted — this device is likely out of storage space'));
+  }));
+  return attempt().catch(e => {
+    if (e && e.name === 'QuotaExceededError') throw e;   // a real "disk full", not a dead connection
+    resetDb();
+    return attempt().catch(e2 => { resetDb(); throw e2; });
+  });
+}
+// Coming back to the foreground: start from a fresh connection rather than trust the old one.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resetDb(); });
+window.addEventListener('pageshow', e => { if (e.persisted) resetDb(); });
+function idbPut(store, key, val, ms){ return dbOp(store, 'readwrite', s => { s.put(val, key); }, ms); }
+function idbGet(store, key){ return dbOp(store, 'readonly', s => { const rq = s.get(key); return () => rq.result; }); }
+function idbDel(store, key){ return dbOp(store, 'readwrite', s => { s.delete(key); }); }
+function idbAll(store){ return dbOp(store, 'readonly', s => { const rq = s.getAll(); return () => rq.result || []; }); }
+function idbKeys(store){ return dbOp(store, 'readonly', s => { const rq = s.getAllKeys(); return () => rq.result || []; }); }
+function idbEntries(store){ return dbOp(store, 'readonly', s => { const vq = s.getAll(), kq = s.getAllKeys(); return () => (kq.result || []).map((k, i) => ({ key: k, value: vq.result[i] })); }, 300000); }   // whole-store read (backup export) can be big
 // all values whose key starts with `prefix` (used for the stats store: 'b:' books, 'd:' days)
-function idbRange(store, prefix){ return tx(store,'readonly').then(s => new Promise((res,rej)=>{ const rq=s.getAll(IDBKeyRange.bound(prefix, prefix+'￿')); rq.onsuccess=()=>res(rq.result||[]); rq.onerror=()=>rej(rq.error); })); }
+function idbRange(store, prefix){ return dbOp(store, 'readonly', s => { const rq = s.getAll(IDBKeyRange.bound(prefix, prefix + '￿')); return () => rq.result || []; }); }
 
 // ---------- audio: book element + noise element ----------
 const audio = $('audio');
@@ -704,7 +731,7 @@ async function addBook(files){
       const f = arr[i];
       setAddStatus(`Adding “${meta.title}” — chapter ${i+1} of ${arr.length} (${Math.round(i/arr.length*100)}%). Keep the app open.`);
       await yieldUI();   // let the progress text paint
-      await withTimeout(idbPut('tracks', trackKey(id, i), { name:f.name, path:pathOf(f), blob:f }),
+      await withTimeout(idbPut('tracks', trackKey(id, i), { name:f.name, path:pathOf(f), blob:f }, 85000),
         180000, `saving chapter ${i+1} (“${f.name}”) stalled. If the files are in Google Drive/iCloud, download them to the device first, then add the book again.`);
       written = i + 1;
     }
@@ -1364,7 +1391,7 @@ async function importData(file){
     let done = 0;
     for (const store of IMPORT_ORDER){
       for (const e of (dump.stores[store] || [])){
-        await idbPut(store, e.k, restoreBlobs(e.v, getBlob));
+        await idbPut(store, e.k, restoreBlobs(e.v, getBlob), 120000);
         done++;
         setBackupStatus(`Importing… ${total ? Math.round(done/total*100) : 100}% (large books take a few minutes — don't close the app)`);
       }
@@ -1627,7 +1654,7 @@ async function seedStats(){
 async function cleanOrphanTracks(){
   try {
     const metaIds = new Set((await idbAll('meta')).map(m => m && m.id).filter(Boolean));
-    const keys = await tx('tracks','readonly').then(s => new Promise((res,rej)=>{ const rq=s.getAllKeys(); rq.onsuccess=()=>res(rq.result||[]); rq.onerror=()=>rej(rq.error); }));
+    const keys = await idbKeys('tracks');
     for (const k of keys){
       const bookId = String(k).split('#')[0];
       if (!metaIds.has(bookId)) await idbDel('tracks', k);

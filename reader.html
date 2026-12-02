@@ -904,16 +904,43 @@ function idbOpen(){
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
-function ambPut(rec){ return idb().then(d => new Promise((res, rej) => { const t = d.transaction('ambient', 'readwrite'); t.objectStore('ambient').put(rec, 'track'); t.oncomplete = () => res(); t.onerror = () => rej(t.error); })); }
-function ambGet(){ return idb().then(d => new Promise((res, rej) => { const q = d.transaction('ambient', 'readonly').objectStore('ambient').get('track'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })); }
-function ambDel(){ return idb().then(d => new Promise((res, rej) => { const t = d.transaction('ambient', 'readwrite'); t.objectStore('ambient').delete('track'); t.oncomplete = () => res(); t.onerror = () => rej(t.error); })); }
-function dbAll(){ return idb().then(d => new Promise((res, rej) => { const q = d.transaction(STORE, 'readonly').objectStore(STORE).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); })); }
-function dbGet(id){ return idb().then(d => new Promise((res, rej) => { const q = d.transaction(STORE, 'readonly').objectStore(STORE).get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })); }
-function dbPut(rec){ return idb().then(d => new Promise((res, rej) => { const t = d.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(rec); t.oncomplete = () => res(); t.onerror = () => rej(t.error); })); }
-function dbDel(id){ return idb().then(d => new Promise((res, rej) => { const t = d.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(id); t.oncomplete = () => res(); t.onerror = () => rej(t.error); })); }
-function blobsGet(id){ return idb().then(d => new Promise((res, rej) => { const q = d.transaction('blobs', 'readonly').objectStore('blobs').get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })); }
-function blobsPut(id, rec){ return idb().then(d => new Promise((res, rej) => { const t = d.transaction('blobs', 'readwrite'); t.objectStore('blobs').put(rec, id); t.oncomplete = () => res(); t.onerror = () => rej(t.error); })); }
-function blobsDel(id){ return idb().then(d => new Promise((res, rej) => { const t = d.transaction('blobs', 'readwrite'); t.objectStore('blobs').delete(id); t.oncomplete = () => res(); t.onerror = () => rej(t.error); })); }
+// Run one IndexedDB transaction, self-healing. iOS silently kills a page's database connection
+// while the app is in the background; after that, requests on the old connection either throw,
+// error, or simply NEVER answer. So: every operation has a time limit, and any failure drops the
+// cached connection and retries once on a fresh one. (v37 cached the connection without this —
+// on iPhone every later save silently failed, so the saved place froze at an old chapter.)
+// body(store) queues the requests and returns a function that yields the result on completion.
+function resetDb(){ const p = dbPromise; dbPromise = null; if (p) p.then(db => { try { db.close(); } catch(e){} }, () => {}); }
+function dbOp(storeName, mode, body, ms){
+  ms = ms || 20000;
+  const attempt = () => idb().then(db => new Promise((res, rej) => {
+    let t, get;
+    const timer = setTimeout(() => rej(new Error('storage didn’t respond')), ms);
+    const fail = e => { clearTimeout(timer); rej(e); };
+    try { t = db.transaction(storeName, mode); get = body(t.objectStore(storeName)); } catch(e){ fail(e); return; }
+    t.oncomplete = () => { clearTimeout(timer); try { res(get ? get() : undefined); } catch(e){ rej(e); } };
+    t.onerror = () => fail(t.error || new Error('database operation failed'));
+    t.onabort = () => fail(t.error || new Error('database write aborted — this device is likely out of storage space'));
+  }));
+  return attempt().catch(e => {
+    if (e && e.name === 'QuotaExceededError') throw e;   // a real "disk full", not a dead connection
+    resetDb();
+    return attempt().catch(e2 => { resetDb(); throw e2; });
+  });
+}
+// Coming back to the foreground: start from a fresh connection rather than trust the old one.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resetDb(); });
+window.addEventListener('pageshow', e => { if (e.persisted) resetDb(); });
+function ambPut(rec){ return dbOp('ambient', 'readwrite', s => { s.put(rec, 'track'); }); }
+function ambGet(){ return dbOp('ambient', 'readonly', s => { const q = s.get('track'); return () => q.result; }); }
+function ambDel(){ return dbOp('ambient', 'readwrite', s => { s.delete('track'); }); }
+function dbAll(){ return dbOp(STORE, 'readonly', s => { const q = s.getAll(); return () => q.result || []; }); }
+function dbGet(id){ return dbOp(STORE, 'readonly', s => { const q = s.get(id); return () => q.result; }); }
+function dbPut(rec){ return dbOp(STORE, 'readwrite', s => { s.put(rec); }); }
+function dbDel(id){ return dbOp(STORE, 'readwrite', s => { s.delete(id); }); }
+function blobsGet(id){ return dbOp('blobs', 'readonly', s => { const q = s.get(id); return () => q.result; }, 60000); }
+function blobsPut(id, rec){ return dbOp('blobs', 'readwrite', s => { s.put(rec, id); }, 120000); }
+function blobsDel(id){ return dbOp('blobs', 'readwrite', s => { s.delete(id); }); }
 
 // Cover object-URLs, cached per book so re-renders don't re-read the DB (and don't get revoked mid-render).
 const coverUrls = new Map();
