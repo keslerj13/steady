@@ -126,6 +126,9 @@
   .seg .segadd{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; min-width:40px; padding:9px 12px; background:transparent; border:1px dashed var(--line); color:var(--dim); border-radius:10px; font-size:15px; cursor:pointer;}
 
   /* Playlist */
+  .sync-banner{display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; justify-content:space-between; background:var(--panel2); border:1px solid var(--good); border-radius:12px; padding:10px 12px; margin:10px 0 14px; font-size:13.5px; line-height:1.4;}
+  .sync-banner .sync-actions{display:flex; gap:6px;}
+  .sync-banner .file-btn{font-size:13px; padding:7px 11px;}
   .file-btn.busy{opacity:.45; pointer-events:none;}
   .add-status{margin-top:10px; font-size:13px; color:var(--dim); line-height:1.45;}
   .file-btn{display:inline-flex; align-items:center; gap:8px; background:var(--panel2); border:1px solid var(--line); color:var(--text); padding:11px 14px; border-radius:12px; font-size:14px; cursor:pointer;}
@@ -188,6 +191,11 @@
     <div class="np-cover-wrap">
       <img id="cover" class="cover" alt="" hidden />
       <button id="coverEditBtn" class="cover-edit" type="button" hidden aria-label="Change cover picture">✎ Change cover</button>
+    </div>
+
+    <div id="syncBanner" class="sync-banner" hidden>
+      <span id="syncMsg"></span>
+      <span class="sync-actions"><button id="syncJump" class="file-btn" type="button">Jump there</button><button id="syncDismiss" class="file-btn" type="button" aria-label="Stay here">Stay here</button></span>
     </div>
 
     <div class="cover-panel" id="coverPanel" hidden>
@@ -295,7 +303,7 @@
   <!-- LIBRARY -->
   <div class="card">
     <div class="cardhead"><h2>Bookshelf</h2><button class="info-btn" type="button" aria-label="About the library" aria-expanded="false">i</button></div>
-    <div class="info" hidden>Add a whole book <b>folder</b> (sub-folders and cover art are pulled in automatically) or loose files. <b>On iPhone</b> (which can’t pick folders): in the Files app, long-press the book’s folder → <b>Compress</b>, then tap <b>＋ Add files</b> and pick the <b>.zip</b> — every sub-folder comes along. Tap a book to open it — each one remembers where you left off. Drag <b>⠿</b> to reorder, <b>✎</b> to rename, <b>✕</b> to remove. <b>Export backup</b> saves everything (books + your place) to a file you can move to another device and <b>Import</b> there.</div>
+    <div class="info" hidden>Add a whole book <b>folder</b> (sub-folders and cover art are pulled in automatically) or loose files. <b>On iPhone</b> (which can’t pick folders): in the Files app, long-press the book’s folder → <b>Compress</b>, then tap <b>＋ Add files</b> and pick the <b>.zip</b> — every sub-folder comes along. Tap a book to open it — each one remembers where you left off. Drag <b>⠿</b> to reorder, <b>✎</b> to rename, <b>✕</b> to remove. <b>☁ Connect Dropbox</b> keeps your place in each book in sync between your devices (each person uses their own Dropbox; only a tiny file per book is stored, in Dropbox/Apps/Steady Audiobooks). <b>Export backup</b> saves everything (books + your place) to a file you can move to another device and <b>Import</b> there.</div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
       <label class="file-btn primary" for="folderPick">📁 Add a book (folder)</label>
       <input id="folderPick" type="file" webkitdirectory directory multiple hidden />
@@ -309,6 +317,10 @@
       <label class="file-btn" for="importFile">⬆ Import backup</label>
       <input id="importFile" type="file" accept=".steadybak,application/octet-stream" hidden />
       <span id="backupStatus" class="backup-status"></span>
+    </div>
+    <div class="backup-row">
+      <button class="file-btn" id="dbxBtn" type="button">☁ Connect Dropbox</button>
+      <span id="dbxStatus" class="backup-status"></span>
     </div>
   </div>
 
@@ -348,7 +360,7 @@ const setP = (el, pct) => el.style.setProperty('--p', Math.max(0, Math.min(100, 
 const LS = 'steady.state.v2';
 // Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
 // at the bottom of the page reflects what's actually live.
-const APP_VERSION = 'v39';
+const APP_VERSION = 'v40';
 const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
 let saveTimer = null;
@@ -863,6 +875,7 @@ async function openBook(id){
   cueTrack(Math.min(meta.index||0, tracks.length-1), meta.time||0, false);
   paintLibraryActive();
   ensureDurations();   // for the whole-book progress bar
+  if (window.dbxSync) window.dbxSync.bookOpened();   // another device got further? offer to jump there
 }
 
 // Write the active book's meta (index + time) to disk, throttled. Does NOT read
@@ -893,6 +906,7 @@ function saveProgress(){
   if (!active) return;
   active.time = audio.currentTime || 0;
   persistBook();
+  if (window.dbxSync) window.dbxSync.touch();     // a real position change → (throttled) Dropbox sync
 }
 
 async function deleteBook(id, title){
@@ -1127,6 +1141,7 @@ async function play(){
 async function pause(){
   wantPlaying = false;
   audio.pause();
+  if (window.dbxSync) window.dbxSync.pushNow();
   // Stop the noise too so the speaker/headphones are allowed to sleep (saves battery).
   stopNoise();
 }
@@ -1787,8 +1802,15 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   });
 }
+
+// Read-only bridge for dropbox-sync.js (this whole player is sealed inside one function).
+window.steady = {
+  get active(){ return active; }, get tracks(){ return tracks; }, get isPlaying(){ return isPlaying; },
+  cueTrack, flushProgress
+};
 })();
 </script>
+<script src="dropbox-sync.js"></script>
 <script>
 // nav menu (Audiobook / Reader / Dashboard)
 (function(){
