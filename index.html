@@ -404,7 +404,7 @@ const spineOf = t => { let h = 0; for (const c of (t || 'x')) h = (h * 31 + c.ch
 const LS = 'steady.state.v2';
 // Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
 // at the bottom of the page reflects what's actually live.
-const APP_VERSION = 'v45';
+const APP_VERSION = 'v46';
 const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
 let saveTimer = null;
@@ -831,6 +831,11 @@ async function expandZips(files){
 // a time limit), and cleans up after itself if anything fails.
 let adding = false;
 let addCancel = false;
+// Cancel must work even while a step is stuck waiting (a slow storage write, a zip that's
+// still being read), so every await in addBook races this promise and Cancel rejects it.
+let cancelRej = null, cancelP = null;
+const cancellable = p => cancelP ? Promise.race([p, cancelP]) : p;
+const addLog = (...a) => { try { console.log('[add]', ...a); } catch(e){} };
 // The "Binding <title>… 42% loaded" card. pct drives the bar; with no pct the bar sits empty.
 function setAddStatus(msg, pct, title){
   const el = $('addStatus');
@@ -853,19 +858,22 @@ const yieldUI = () => new Promise(r => setTimeout(r, 0));
 const fmtMB = b => (b / 1048576 >= 1024 ? (b / 1073741824).toFixed(1) + ' GB' : Math.round(b / 1048576) + ' MB');
 async function addBook(files){
   if (adding) return;
+  pickerWaiting = false;
   addCancel = false;
+  cancelP = new Promise((_, rej) => { cancelRej = rej; }); cancelP.catch(() => {});
   let all = Array.from(files);
+  addLog('picked', all.length, 'file(s)', all.map(f => f.name + ' ' + fmtMB(f.size || 0)).slice(0, 5).join(', '));
   if (all.some(isZip)){
     setAddBusy(true); setAddStatus('Opening zip…');
-    try { all = await expandZips(all); }
-    catch(err){ setAddStatus(''); setAddBusy(false); alert('Couldn’t open that zip: ' + ((err && err.message) || err)); return; }
+    try { all = await cancellable(withTimeout(expandZips(all), 120000, 'reading the zip’s table of contents stalled.')); addLog('zip opened', all.length, 'entries'); }
+    catch(err){ setAddStatus(''); setAddBusy(false); if (!(err && err.cancelled)) alert('Couldn’t open that zip: ' + ((err && err.message) || err)); return; }
     setAddStatus(''); setAddBusy(false);
   }
   let arr = all.filter(isAudio);
   if (!arr.length){ if (files.length) alert('No audio files found in that selection.'); return; }
   arr.sort((a,b) => comparePaths(pathOf(a), pathOf(b)));
   const id = genId();
-  let written = 0;
+  let written = 0, attempted = 0;
   setAddBusy(true);
   try {
     // Space check up front, so a too-big book fails in one second with a clear reason
@@ -874,13 +882,16 @@ async function addBook(files){
     setAddStatus(`Adding ${arr.length} chapter${arr.length>1?'s':''} (${fmtMB(need)})…`);
     if (navigator.storage && navigator.storage.estimate){
       try {
-        const { quota, usage } = await navigator.storage.estimate();
+        // never let the space check itself hang the add (it's only advisory)
+        const est = await withTimeout(navigator.storage.estimate(), 4000, 'estimate timed out');
+        const { quota, usage } = est;
+        addLog('space', fmtMB(need), 'needed;', fmtMB(Math.max(0, (quota||0) - (usage||0))), 'free');
         if (quota && need > (quota - (usage || 0)) * 0.95)
           throw new Error(`this book is ${fmtMB(need)}, but only about ${fmtMB(Math.max(0, quota - (usage||0)))} of storage is free for Steady. Remove a book or free up space on the device, then try again.`);
       } catch(e){ if (e.message && e.message.startsWith('this book')) throw e; }
     }
     // place new books at the top of the shelf
-    const existing = await idbAll('meta');
+    const existing = await cancellable(idbAll('meta'));
     const minOrder = existing.reduce((mn,m) => Math.min(mn, m.order != null ? m.order : -(m.addedAt||0)), 0);
     const meta = {
       id, title: bookTitle(arr), addedAt: Date.now(), order: minOrder - 1,
@@ -891,10 +902,13 @@ async function addBook(files){
       if (addCancel) throw Object.assign(new Error('cancelled'), { cancelled: true });
       setAddStatus(`Chapter ${i+1} of ${arr.length} · keep the app open`, Math.round(i/arr.length*100), meta.title);
       await yieldUI();   // let the progress text paint
-      const blob = f.zipEntry ? await withTimeout(zipEntryBlob(f.zipFile, f.zipEntry), 180000, `unzipping “${f.name}” stalled.`) : f;
-      await withTimeout(idbPut('tracks', trackKey(id, i), { name:f.name, path:pathOf(f), blob }, 85000),
-        180000, `saving chapter ${i+1} (“${f.name}”) stalled. If the files are in Google Drive/iCloud, download them to the device first, then add the book again.`);
+      const t0 = Date.now();
+      const blob = f.zipEntry ? await cancellable(withTimeout(zipEntryBlob(f.zipFile, f.zipEntry), 180000, `unzipping “${f.name}” stalled.`)) : f;
+      attempted = i + 1;
+      await cancellable(withTimeout(idbPut('tracks', trackKey(id, i), { name:f.name, path:pathOf(f), blob }, 85000),
+        180000, `saving chapter ${i+1} (“${f.name}”) stalled. If the files are in Google Drive/iCloud, download them to the device first, then add the book again.`));
       written = i + 1;
+      addLog('chapter', i + 1, 'of', arr.length, fmtMB(blob.size || 0), (Date.now() - t0) + 'ms');
     }
     setAddStatus('Finishing up…', 100, meta.title);
     await idbPut('covers', id, all.filter(isImage));   // all candidate images, for the cover picker
@@ -907,12 +921,14 @@ async function addBook(files){
   } catch(err){
     setAddStatus('');
     // Drop the half-written chapters so a failed import doesn't quietly eat storage.
-    for (let i = 0; i < written; i++) await idbDel('tracks', trackKey(id, i)).catch(()=>{});
+    addLog('failed', (err && (err.cancelled ? 'cancelled' : (err.message || err.name))) || err);
+    for (let i = 0; i < Math.max(written, attempted); i++) await idbDel('tracks', trackKey(id, i)).catch(()=>{});
     if (err && err.cancelled) return;   // she tapped Cancel — partial chapters already cleaned up
     let msg = (err && (err.message || err.name)) || String(err);
     if (err && err.name === 'QuotaExceededError') msg = 'the device ran out of storage space for Steady. Remove a book or free up space, then try again.';
     alert('Couldn’t add that book: ' + msg);
   } finally {
+    cancelP = null; cancelRej = null;
     setAddBusy(false);
   }
 }
@@ -1498,9 +1514,29 @@ seek.addEventListener('change', () => {
 
 // ---------- UI: add books ----------
 // reset .value so re-picking the same folder still fires 'change'
-$('filePick').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value=''; addBook(fs); });
-$('folderPick').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value=''; addBook(fs); });
-$('clearBtn').onclick = () => { addCancel = true; setAddStatus('Cancelling…', 0); };   // Cancel an add in progress
+// iOS copies (and, for iCloud files, downloads) the whole pick into the app BEFORE the page
+// hears about it — minutes for a big book, with nothing on screen, which looks like a freeze.
+// So the moment the picker opens we show a "waiting" card; addBook replaces it when the files land.
+let pickerWaiting = false;
+function showPickerWait(){
+  if (adding) return;
+  pickerWaiting = true;
+  setAddStatus('Waiting for the book from Files…');
+  $('addNote').textContent = 'Big books can take a minute or two to come across, especially from iCloud. Keep Steady open.';
+}
+function endPickerWait(){ if (pickerWaiting && !adding){ pickerWaiting = false; setAddStatus(''); } }
+['filePick','folderPick'].forEach(idn => {
+  const inp = $(idn);
+  inp.addEventListener('click', showPickerWait);
+  inp.addEventListener('cancel', endPickerWait);   // picker dismissed without choosing (iOS 16.4+, Chrome)
+  inp.addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value=''; if (fs.length) addBook(fs); else endPickerWait(); });
+});
+// Cancel: stop an add in progress right away (even mid-step), or dismiss the "waiting" card.
+$('clearBtn').onclick = () => {
+  if (!adding){ endPickerWait(); return; }
+  addCancel = true; setAddStatus('Cancelling…', 0);
+  if (cancelRej) cancelRej(Object.assign(new Error('cancelled'), { cancelled: true }));
+};
 
 // ---------- backup: export / import everything ----------
 const BACKUP_STORES = ['meta','tracks','noise','covers'];
