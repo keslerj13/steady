@@ -48,11 +48,19 @@
     const p = new URLSearchParams({ client_id: APP_KEY, response_type: 'code', code_challenge: b64url(await sha256(verifier)),
       code_challenge_method: 'S256', token_access_type: 'offline' });
     if (NATIVE){
-      window.open('https://www.dropbox.com/oauth2/authorize?' + p, '_blank');
-      setTimeout(async () => {
-        const code = prompt('Sign in to Dropbox in the page that just opened, tap Allow, then copy the code it shows and paste it here:');
+      // iPhone app: open Dropbox in an in-app browser sheet; Dropbox shows a code after "Allow".
+      // When the sheet is closed, ask for that code.
+      const url = 'https://www.dropbox.com/oauth2/authorize?' + p;
+      const B = window.Capacitor.Plugins && window.Capacitor.Plugins.Browser;
+      const ask = async () => {
+        const code = prompt('Paste the code Dropbox showed you after you tapped Allow:');
         if (code && code.trim()) await finish(code.trim(), null);
-      }, 600);
+      };
+      if (B){
+        const h = await B.addListener('browserFinished', () => { h.remove(); setTimeout(ask, 300); });
+        alert('Dropbox will open. Sign in, tap Allow, then copy the code it shows, tap Done, and paste it into Steady.');
+        await B.open({ url, presentationStyle: 'popover' });
+      } else { window.open(url, '_blank'); setTimeout(ask, 800); }
     } else {
       p.set('redirect_uri', REDIRECT); p.set('state', state);
       location.href = 'https://www.dropbox.com/oauth2/authorize?' + p;
