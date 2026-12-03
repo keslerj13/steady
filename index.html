@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
 <meta name="theme-color" content="#F4EDE0" />
-<link rel="stylesheet" href="steady-theme.css" />
+<link rel="stylesheet" href="steady-tokens.css" />
 <script src="steady-theme.js"></script>
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,336 +14,366 @@
 <link rel="icon" type="image/png" href="icon-192.png" />
 <title>Steady — audiobook + white noise</title>
 <style>
-  /* Colours, type, spacing come from steady-theme.css ("Lamplit Library"). Parchment by default,
-     Midnight when data-theme="dark". One accent (teal); gilt marks whole-book progress only. */
+  /* Layout + screen styles for the "Lamplit Library" redesign. Tokens and shared components
+     (.btn .icon-btn .seg .range .bar .card .row .banner .help .toast .tabbar .sheet .grip .orn
+     .eyebrow .cover .cover-ph) come from steady-tokens.css, the design handoff, unmodified. */
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
-  html,body{margin:0; height:100%;}
-  body{
-    background:var(--bg); color:var(--text);
-    font:var(--fs-body)/var(--lh-body) var(--font-body);
-    padding:var(--safe-top) 0 var(--safe-bottom);
-    -webkit-user-select:none; user-select:none;
-  }
-  .wrap{max-width:560px; margin:0 auto; padding:var(--s4) var(--s4) 120px; position:relative;}
-  .menu-btn{position:absolute; top:14px; right:16px; z-index:5; width:var(--tap); height:var(--tap); border-radius:50%; background:var(--panel); border:1px solid var(--line2); color:var(--text); font-size:18px; cursor:pointer; box-shadow:var(--shadow-1);}
+  html,body{margin:0;}
+  body.app{min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--text); font:var(--fs-body)/var(--lh-body) var(--font-body);
+    -webkit-user-select:none; user-select:none;}
+  [hidden]{display:none !important;}
+  .apphdr{position:sticky; top:0; z-index:20; display:flex; align-items:flex-end; justify-content:space-between; gap:8px;
+    padding:calc(var(--safe-top) + 10px) 12px 4px 20px; background:var(--bg); max-width:560px; margin:0 auto;}
+  .brand{display:flex; align-items:center; gap:8px; min-height:var(--tap);}
+  .brand span{font-family:var(--font-display); font-size:20px; letter-spacing:.01em;}
+  .hdr-title{margin:0; font:500 var(--fs-display)/1.1 var(--font-display);}
+  .views{max-width:560px; margin:0 auto; padding:0 0 calc(110px + var(--safe-bottom));}
+  .view{padding:0 16px;}
+  .icon-btn svg{pointer-events:none;}
+
+  /* menu */
   .menu-overlay{position:fixed; inset:0; z-index:200; background:rgba(30,20,5,.35);}
   :root[data-theme="dark"] .menu-overlay{background:rgba(0,0,0,.55);}
-  .menu-card{position:absolute; top:calc(12px + var(--safe-top)); right:12px; min-width:230px; background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); padding:6px; box-shadow:var(--shadow-2);}
-  .menu-card h3{margin:8px 12px; font:400 15px var(--font-display); font-variant:small-caps; text-transform:lowercase; letter-spacing:.12em; color:var(--dim);}
-  .menu-item{display:flex; align-items:center; gap:12px; min-height:var(--tap); padding:0 14px; border-radius:var(--r-sm); color:var(--text); text-decoration:none; font-size:15px;}
-  .menu-item:active{background:var(--panel2);}
-  .menu-item.current{color:var(--accent); font-weight:600;}
-  .menu-item .mi-ic{width:22px; text-align:center; font-size:17px;}
-  .menu-theme{border-top:1px solid var(--line); margin-top:6px; padding:10px 8px 6px;}
-  .menu-theme .lbl{font-size:var(--fs-caption); color:var(--dim); margin:0 4px 6px;}
-  h1{font:600 var(--fs-display)/var(--lh-tight) var(--font-display); margin:6px 0 4px; letter-spacing:.2px; padding-right:56px;}
-  .sub{color:var(--dim); font-size:var(--fs-small); margin-bottom:var(--s5); padding-right:56px;}
-  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); padding:var(--s4) var(--s4) var(--s5); margin-bottom:var(--s4); box-shadow:var(--shadow-1), var(--plate);}
-  .card h2{font:400 15px var(--font-display); font-variant:small-caps; text-transform:lowercase; letter-spacing:.12em; color:var(--dim); margin:0 0 12px;}
-  .cardhead{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;}
-  .cardhead h2{margin:0;}
-  .info-btn{flex:0 0 auto; width:30px; height:30px; border-radius:50%; border:1px solid var(--line2); background:transparent; color:var(--dim); font:italic 700 13px var(--font-display); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; line-height:1;}
-  .info-btn:active{transform:scale(.92);}
-  .info-btn.on{color:var(--on-accent); background:var(--accent); border-color:var(--accent);}
-  .info{background:var(--gilt-dim); border-radius:var(--r-sm); padding:10px 12px; margin:-2px 0 14px; font-size:var(--fs-small); color:var(--text); line-height:var(--lh-body);}
-  .info b{font-weight:600;}
+  .menu-card{position:absolute; top:calc(12px + var(--safe-top)); right:12px; min-width:240px; background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); padding:8px; box-shadow:var(--shadow-2);}
+  .menu-card h3{margin:6px 8px 10px; font:400 15px var(--font-display); font-variant:small-caps; text-transform:lowercase; letter-spacing:.12em; color:var(--dim);}
+  .menu-theme .lbl{font-size:var(--fs-caption); color:var(--dim); margin:0 6px 6px;}
+  .menu-theme .seg>button{min-height:36px; font-size:13px;}
+  .menu-foot{font-size:var(--fs-caption); color:var(--faint); text-align:center; margin:12px 0 4px;}
 
-  /* Now playing */
-  .np-cover-wrap{position:relative; display:flex; justify-content:center; margin:4px 0 var(--s4);}
-  .cover{display:block; width:auto; max-width:70%; max-height:240px; height:auto; border-radius:var(--r-cover); object-fit:cover; background:var(--panel2); box-shadow:var(--shadow-cover);}
-  .cover-edit{position:absolute; bottom:10px; right:50%; transform:translateX(50%) translateX(33%); background:var(--panel); border:1px solid var(--line2); color:var(--text); font-size:var(--fs-caption); font-weight:600; padding:7px 12px; border-radius:var(--r-pill); cursor:pointer; box-shadow:var(--shadow-1);}
-  .cover-panel{background:var(--panel2); border:1px solid var(--line); border-radius:var(--r-md); padding:12px; margin-bottom:14px;}
-  .cover-grid{display:flex; flex-wrap:wrap; gap:8px; justify-content:center;}
-  .cover-grid img{width:72px; height:72px; object-fit:cover; border-radius:var(--r-cover); border:2px solid transparent; box-shadow:var(--shadow-1); cursor:pointer;}
+  /* banner (Dropbox) */
+  #syncBanner{margin:10px 16px 0;}
+  .banner-top{display:flex; gap:10px; align-items:flex-start;}
+  #syncMsg{font:17px/1.25 var(--font-display);}
+  #syncSub{font-size:13px; color:var(--dim); margin-top:2px;}
+  .banner-actions{display:flex; gap:8px; margin-top:10px;}
+  .banner-actions .btn{flex:1; min-height:40px; font-size:14px;}
+
+  /* ---- Listen ---- */
+  .np-cover{display:flex; justify-content:center; padding:12px 0 0;}
+  .np-cover-box{position:relative; width:156px; height:228px;}
+  #cover, #coverPh{width:156px; height:228px; border-radius:var(--r-cover); box-shadow:var(--shadow-cover); object-fit:cover;}
+  #coverPh{font-size:15px; padding:14px; justify-content:flex-end;}
+  .ph-rule{width:100%; height:1px; background:rgba(255,255,255,.5); margin-bottom:6px; display:block;}
+  .ribbon{position:absolute; top:-4px; right:14px; width:22px; height:44px; background:var(--gilt); clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%); box-shadow:0 2px 4px rgba(60,40,10,.35);}
+  #coverEditBtn{position:absolute; left:-48px; bottom:0; width:40px; height:40px; color:var(--dim);}
+  .np-titles{text-align:center; padding:14px 8px 0;}
+  #npTitle{margin:0; font:500 var(--fs-title)/1.15 var(--font-display); word-break:break-word;}
+  .np-meta{margin-top:4px; font:14px var(--font-body); color:var(--dim); background:none; border:0; padding:4px 8px; cursor:pointer; max-width:100%;}
+  .np-meta i{font-family:var(--font-display);}
+  .np-meta::after{content:" ›"; color:var(--accent); font-weight:700;}
+  .np-bookbar{padding:14px 8px 0;}
+  .np-seek{padding:10px 8px 0;}
+  .np-lbl{display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--dim); margin-bottom:6px; font-variant-numeric:tabular-nums;}
+  .np-lbl>span:first-child{display:flex; align-items:center; gap:6px;}
+  .dot{width:8px; height:8px; display:inline-block; flex:none;}
+  .dot.gilt{background:var(--gilt); border-radius:2px;}
+  .dot.teal{background:var(--accent); border-radius:50%;}
+  #bookBar{height:4px;} #bookFill{width:0%;}
+  .np-seek .np-lbl{margin-bottom:0;}
+  .range{touch-action:none;}
+  .transport{display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 0 0;}
+  .transport.resting{opacity:.45; pointer-events:none;}
+  .skip{position:relative; color:var(--text);}
+  .skip span{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:700; padding-top:1px;}
+  .play-orn{position:relative; width:112px; height:112px; margin:-12px -4px; border-radius:50%; background:transparent; color:var(--on-accent); border:0; display:block; cursor:pointer; padding:0; flex:none;}
+  .play-orn>svg:first-child{display:block; width:112px; height:112px; pointer-events:none; filter:drop-shadow(0 10px 18px rgba(47,138,147,.22));}
+  #playIcon{position:absolute; left:39px; top:39px; pointer-events:none;}
+  .play-orn:active{transform:scale(.97);}
+  .resting-note{text-align:center; font-size:12px; color:var(--dim); padding-top:10px;}
+  .chnav{display:flex; justify-content:center; gap:10px; padding:10px 0 0;}
+  .chnav .btn{min-height:38px; font-size:13px;}
+  .quickrow{width:100%; margin:12px 0 0; display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 14px; background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); color:var(--text); text-align:left; font:inherit; cursor:pointer; box-shadow:var(--shadow-1);}
+  .quickrow:active{background:var(--panel2);}
+  .qr-main{flex:1; min-width:0; display:flex; flex-direction:column;}
+  .qr-title{font-size:15px; font-weight:600;}
+  .qr-sub{font-size:12px; color:var(--dim);}
+  .qr-tune{font-size:12px; color:var(--accent); font-weight:600;}
+  .np-empty{display:flex; flex-direction:column; align-items:center; text-align:center; padding:22px 16px 0; gap:14px;}
+  .np-empty-logo{width:132px; height:132px; border-radius:28px; box-shadow:var(--shadow-2);}
+  .np-empty h2, .shelf-empty h2{margin:6px 0 0; font:500 26px/1.15 var(--font-display);}
+  .np-empty p, .shelf-empty p{margin:0; font-size:15px; color:var(--dim); max-width:300px;}
+  .np-empty .orn{width:100%; margin-top:8px;}
+  .orn{display:flex; align-items:center; gap:10px; color:var(--faint);}
+  .orn::before,.orn::after{content:""; flex:1; height:1px; background:var(--line2);}
+
+  /* ---- Shelf ---- */
+  .shelf-empty{display:flex; flex-direction:column; align-items:center; text-align:center; padding:20px 16px 4px; gap:12px;}
+  .add-row{display:flex; gap:8px; padding:14px 0 0;}
+  .add-row .btn{flex:1;}
+  .add-row.busy .btn{opacity:.5; pointer-events:none;}
+  .adding{margin:10px 0 0; background:var(--teal-dim); border:1px solid var(--teal); border-radius:var(--r-md); padding:12px 14px; display:flex; align-items:center; gap:12px;}
+  .adding-ph{width:48px; height:70px; flex:none; border-radius:3px 6px 6px 3px; background:var(--panel3); border:1px dashed var(--line2); display:flex; align-items:center; justify-content:center; color:var(--dim);}
+  .adding-title{font:17px/1.2 var(--font-display); overflow:hidden; text-overflow:ellipsis;}
+  .adding-bar{display:flex; align-items:center; gap:10px; margin-top:8px;}
+  .adding-bar .bar{flex:1; height:8px; border-radius:4px;}
+  .adding-bar .bar>i{background:var(--accent); width:0%; border-radius:4px; transition:width .3s;}
+  #addPct{font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .adding-note{font-size:12px; color:var(--dim); margin-top:4px;}
+  .booklist{list-style:none; margin:10px 0 0; background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); padding:4px 12px; box-shadow:var(--shadow-1);}
+  .booklist:empty{display:none;}
+  .booklist li{display:flex; align-items:center; gap:10px; min-height:92px; padding:10px 0; border-bottom:1px solid var(--line); cursor:pointer;}
+  .booklist li:last-child{border-bottom:0;}
+  .booklist li.dragging{opacity:.55;}
+  .bdrag{width:28px; height:44px; cursor:grab; color:var(--faint); touch-action:none;}
+  .bcov{width:48px; height:70px; flex:none; border-radius:3px 6px 6px 3px; box-shadow:var(--shadow-cover); object-fit:cover;}
+  div.bcov{font-size:9px; padding:6px;}
+  .bmain{flex:1; min-width:0;}
+  .bstat{display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;}
+  .bstat.now{color:var(--accent);} .bstat.done{color:var(--gilt);}
+  .btitle{font:17px/1.2 var(--font-display); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .bprog{font-size:12px; color:var(--dim); margin-top:2px; font-variant-numeric:tabular-nums;}
+  .bbar{margin-top:6px; height:4px;}
+  .bbar>.bfill{display:block; height:100%; width:0%; background:var(--gilt); border-radius:2px;}
+  .bbtns{display:flex; flex-direction:column;}
+  .bbtns .icon-btn{width:36px; height:36px;}
+  .bdel{color:var(--danger) !important;}
+  .sect-head{display:flex; align-items:center; justify-content:space-between; margin-top:16px;}
+  .help-btn[aria-expanded="true"]{color:var(--gilt);}
+  .help{margin-top:6px; font-size:13px;}
+  .backup-btns{display:flex; gap:8px; margin-top:8px;}
+  .backup-btns .btn{flex:1; min-height:40px; font-size:14px;}
+  .backup-status{font-size:12px; color:var(--dim); margin-top:6px; min-height:0;}
+  .backup-status:empty{display:none;}
+  #dbxBtn{margin-top:8px;}
+  .footnote{text-align:center; font-size:12px; color:var(--dim); padding:12px 24px 0;}
+
+  /* ---- toast ---- */
+  .toast{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(96px + var(--safe-bottom)); z-index:60; max-width:calc(100% - 32px);}
+  .toast .btn{min-height:32px; background:transparent; color:var(--bg); border:1px solid currentColor; padding:0 12px;}
+  :root[data-theme="dark"] .toast .btn{color:var(--accent);}
+
+  /* ---- tab bar ---- */
+  #tabbar{position:fixed; left:0; right:0; bottom:0; z-index:30; padding:6px 8px calc(8px + var(--safe-bottom)); box-shadow:0 -2px 12px rgba(60,40,10,.06);}
+  #tabbar{justify-content:center;}
+  #tabbar .tab{color:var(--dim); max-width:130px;}
+  #tabbar .tab.on{color:var(--accent);}
+
+  /* ---- sheets ---- */
+  .sheet-wrap{position:fixed; inset:0; z-index:100;}
+  .scrim{position:absolute; inset:0; background:rgba(30,20,5,.35);}
+  :root[data-theme="dark"] .scrim{background:rgba(0,0,0,.55);}
+  .sheet-wrap .sheet{position:absolute; left:0; right:0; bottom:0; max-height:86vh; display:flex; flex-direction:column; max-width:560px; margin:0 auto;
+    padding:0 20px calc(20px + var(--safe-bottom)); animation:sheetUp .22s ease-out;}
+  .sheet-wrap .sheet-tall{height:86vh; padding-left:0; padding-right:0;}
+  @keyframes sheetUp{from{transform:translateY(40px); opacity:.4} to{transform:none; opacity:1}}
+  .sheet-head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:10px;}
+  .sheet-tall .sheet-head{padding:10px 20px 0;}
+  .sheet-head h2{margin:0; font:500 22px var(--font-display);}
+  .sheet-sub{font-size:13px; color:var(--dim);}
+  .sheet-body{overflow-y:auto; -webkit-overflow-scrolling:touch;}
+  #noiseType{margin-top:12px;}
+  .chips{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;}
+  .chip{display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 4px 0 14px; border-radius:var(--r-pill); border:1px solid var(--line2); background:var(--panel2); font-size:14px; cursor:pointer; max-width:100%;}
+  .chip.on{background:var(--accent); border-color:var(--accent); color:var(--on-accent);}
+  .chip .cn{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .chip .icon-btn{width:30px; height:30px; color:inherit;}
+  .chip-add{min-height:36px; padding:0 12px; font-size:14px; border:1px dashed var(--line2);}
+  .ctl-row{display:flex; align-items:center; gap:10px; margin-top:14px;}
+  .ctl-row label{font-size:14px; width:70px; color:var(--dim); line-height:1.2; display:flex; flex-direction:column; flex:none;}
+  .ctl-row label small{font-size:11px;}
+  .ctl-row .icon-btn{width:40px; height:40px;}
+  .ctl-row .range{flex:1; height:28px; margin:0;}
+  .ctl-val{width:40px; text-align:right; font-size:14px; font-variant-numeric:tabular-nums; flex:none;}
+  .ctl-ends{display:flex; justify-content:space-between; margin:0 100px 0 130px; font-size:11px; color:var(--dim);}
+  .tracklist{list-style:none; margin:10px 0 0; padding:0 20px calc(10px + var(--safe-bottom)); flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;}
+  .tracklist li{display:flex; align-items:center; gap:12px; min-height:52px; padding:6px 0; border-bottom:1px solid var(--line); color:var(--dim); cursor:pointer;}
+  .tracklist li .n{width:30px; font:15px var(--font-display); text-align:right; font-variant-numeric:tabular-nums; flex:none;}
+  .tracklist li .name{flex:1; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text);}
+  .tracklist li.done .name{color:var(--dim);}
+  .tracklist li .d{font-size:12px; font-variant-numeric:tabular-nums;}
+  .tracklist li .tick{width:16px; color:var(--gilt); flex:none;}
+  .tracklist li.current{min-height:56px; padding:6px 12px; margin:0 -12px; border-radius:var(--r-sm); background:var(--teal-dim); border-bottom-color:transparent;}
+  .tracklist li.current .n, .tracklist li.current .d{color:var(--accent);}
+  .tracklist li.current .name{font-weight:600;}
+  .cover-grid{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; padding:14px 0 6px;}
+  .cover-grid img{width:76px; height:76px; object-fit:cover; border-radius:var(--r-cover); border:2px solid transparent; box-shadow:var(--shadow-1); cursor:pointer;}
   .cover-grid img.sel{border-color:var(--accent);}
-  .cover-grid .none{color:var(--dim); font-size:var(--fs-caption); padding:8px;}
-  .np-title{font:600 var(--fs-title)/var(--lh-tight) var(--font-display); margin-bottom:4px; word-break:break-word; text-align:center;}
-  .np-meta{color:var(--dim); font-size:var(--fs-small); text-align:center;}
-
-  /* whole-book progress (visual only): a thin gilt ribbon, so it never reads as a control */
-  .bookbar{display:flex; align-items:center; gap:10px; margin:18px 0 2px;}
-  .bookbar .bt{font-variant-numeric:tabular-nums; color:var(--dim); font-size:var(--fs-label); min-width:58px; text-align:center;}
-  .bookbar-track{flex:1; height:4px; border-radius:2px; background:var(--line2); overflow:hidden;}
-  .bookbar-fill{height:100%; width:0%; background:var(--gilt); border-radius:2px; transition:width .25s linear;}
-
-  /* chapter nav row */
-  .chbtn{display:inline-flex; align-items:center; gap:6px; min-height:var(--tap); background:var(--panel); border:1px solid var(--line2); color:var(--text); border-radius:var(--r-pill); padding:0 16px; font:600 14px var(--font-body); cursor:pointer;}
-  .chbtn svg{width:16px; height:16px; fill:currentColor;}
-  .chbtn:active{transform:scale(.97); background:var(--panel2);}
-
-  /* slider end labels */
-  .slider-ends{display:flex; justify-content:space-between; color:var(--dim); font-size:var(--fs-label); margin:-2px 82px 0 124px;}
-
-  /* Sliders — every slider is teal now (one accent); touch-action:none so dragging never scrolls */
-  .seek{display:flex; align-items:center; gap:8px; margin:12px 0 6px;}
-  .seek .t{font-variant-numeric:tabular-nums; color:var(--dim); font-size:var(--fs-caption); min-width:38px; text-align:center;}
-  input[type=range]{ -webkit-appearance:none; appearance:none; width:100%; height:36px; background:transparent; touch-action:none; --p:0%; --sl:var(--accent); }
-  input[type=range]::-webkit-slider-runnable-track{height:6px; border-radius:3px; background:linear-gradient(to right, var(--sl) var(--p), var(--line2) var(--p));}
-  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:26px; height:26px; border-radius:50%; background:var(--sl); margin-top:-10px; border:3px solid var(--panel); box-shadow:0 0 0 1px var(--line2), var(--shadow-1);}
-  input[type=range]::-moz-range-track{height:6px; border-radius:3px; background:linear-gradient(to right, var(--sl) var(--p), var(--line2) var(--p));}
-  input[type=range]::-moz-range-thumb{width:20px; height:20px; border:3px solid var(--panel); border-radius:50%; background:var(--sl);}
-  /* +/- nudge buttons flanking each slider */
-  .nudge{flex:0 0 auto; width:36px; height:36px; display:flex; align-items:center; justify-content:center; background:var(--panel); border:1px solid var(--line2); color:var(--text); border-radius:50%; font-size:20px; line-height:1; cursor:pointer; touch-action:manipulation; user-select:none;}
-  .nudge:active{background:var(--panel2); transform:scale(.94);}
-
-  /* Transport */
-  .controls{display:flex; align-items:center; justify-content:center; gap:10px; margin-top:8px;}
-  .btn{display:flex; align-items:center; justify-content:center; background:var(--panel); border:1px solid var(--line2); color:var(--text); border-radius:50%; width:52px; height:52px; font-size:22px; cursor:pointer; flex:0 0 auto;}
-  .btn:active{transform:scale(.96);}
-  .btn.play{width:92px; height:92px; background:var(--accent); border-color:var(--accent); color:var(--on-accent); box-shadow:var(--shadow-2);}
-  .btn.play:active{background:var(--teal-strong);}
-  .btn svg{width:24px; height:24px; fill:currentColor;}
-  .btn.play svg{width:40px; height:40px;}
-  .controls-play{margin-top:10px;}
-  .controls-jump{margin-top:24px; gap:0; justify-content:space-evenly;}
-  .controls-ch{margin-top:22px; gap:10px;}
-  .jbtn{display:flex; flex-direction:column; align-items:center; gap:4px; background:none; border:none; padding:4px; cursor:pointer; color:var(--dim);}
-  .jbtn svg{width:56px; height:48px; fill:var(--text); opacity:.78;}
-  .jbtn span{font-size:var(--fs-caption); color:var(--dim); font-variant-numeric:tabular-nums;}
-  .jbtn:active{transform:scale(.9);}
-
-  /* Slider rows */
-  .row{display:flex; align-items:center; gap:8px; margin:12px 0;}
-  .row label{flex:0 0 76px; font-size:var(--fs-small); color:var(--dim);}
-  .row .val{flex:0 0 42px; text-align:right; font-size:var(--fs-caption); color:var(--dim); font-variant-numeric:tabular-nums;}
-
-  /* Segmented control (noise type): a pill track, the chosen one filled teal */
-  .ntype{margin:12px 0;}
-  .ntype-lbl{display:block; font-size:var(--fs-small); color:var(--dim); margin-bottom:8px;}
-  .seg{display:flex; gap:2px; background:var(--panel2); border:1px solid var(--line); border-radius:var(--r-pill); padding:3px;}
-  .seg.segwrap{flex-wrap:wrap; border-radius:var(--r-md);}
-  .seg button{flex:1; min-height:38px; padding:0 10px; background:transparent; border:0; color:var(--dim); border-radius:var(--r-pill); font:600 14px var(--font-body); cursor:pointer;}
-  .seg button.on{background:var(--accent); color:var(--on-accent); box-shadow:var(--shadow-1);}
-  .seg.segwrap button{flex:1 1 auto; min-width:60px;}
-  .seg button.custom{display:inline-flex; align-items:center; justify-content:center; gap:7px; max-width:170px;}
-  .seg button.custom .cn{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  .seg button.custom .cx{flex:0 0 auto; opacity:.6; font-size:11px;}
-  .seg button.custom .cx:hover{opacity:1;}
-  .seg .segadd{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; min-width:40px; min-height:38px; padding:0 12px; background:transparent; border:1px dashed var(--line2); color:var(--dim); border-radius:var(--r-pill); font-size:16px; cursor:pointer;}
-
-  /* Dropbox "continue from…" banner */
-  .sync-banner{display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; justify-content:space-between; background:var(--teal-dim); border:1px solid var(--teal); border-radius:var(--r-md); padding:12px 14px; margin:10px 0 14px; font-size:var(--fs-small); line-height:1.4; color:var(--text);}
-  .sync-banner[hidden]{display:none;}   /* display:flex above would otherwise override [hidden] */
-  .sync-banner .sync-actions{display:flex; gap:6px;}
-  .sync-banner .file-btn{min-height:36px; font-size:14px; padding:0 14px;}
-  .sync-banner #syncJump{background:var(--accent); border-color:var(--accent); color:var(--on-accent);}
-
-  /* Buttons (pill) */
-  .file-btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:var(--tap); background:var(--panel); border:1px solid var(--line2); color:var(--text); padding:0 18px; border-radius:var(--r-pill); font:600 15px/1 var(--font-body); cursor:pointer; white-space:nowrap;}
-  .file-btn:active{background:var(--panel2);}
-  .file-btn.primary{background:var(--accent); border-color:var(--accent); color:var(--on-accent); box-shadow:var(--shadow-1);}
-  .file-btn.busy{opacity:.45; pointer-events:none;}
-  .add-status{margin-top:10px; font-size:var(--fs-small); color:var(--dim); line-height:1.45;}
-  .hint{color:var(--dim); font-size:var(--fs-caption); margin-top:10px;}
-
-  /* Chapters */
-  ul.tracks{list-style:none; margin:12px 0 0; padding:0; max-height:260px; overflow:auto; -webkit-overflow-scrolling:touch;}
-  ul.tracks li{display:flex; align-items:center; gap:10px; min-height:var(--tap); padding:6px 8px; border-bottom:1px solid var(--line); font-size:15px; color:var(--dim); cursor:pointer;}
-  ul.tracks li:last-child{border-bottom:0;}
-  ul.tracks li .n{flex:0 0 26px; text-align:right; font-variant-numeric:tabular-nums; font-size:var(--fs-caption);}
-  ul.tracks li .name{flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-  ul.tracks li.current{background:var(--teal-dim); color:var(--text); border-radius:var(--r-sm); border-bottom-color:transparent;}
-  ul.tracks li.current .n{color:var(--accent); font-weight:700;}
-  ul.tracks li.current .name{font-weight:600;}
-
-  /* Bookshelf */
-  ul.books{list-style:none; margin:12px 0 0; padding:0;}
-  ul.books li{display:flex; align-items:center; gap:12px; min-height:64px; padding:8px; border-radius:var(--r-sm); cursor:pointer;}
-  ul.books li + li{border-top:1px solid var(--line);}
-  ul.books li.current{background:var(--teal-dim); box-shadow:inset 3px 0 0 var(--accent);}
-  ul.books li .bcov{width:52px; height:52px; flex:0 0 52px; border-radius:var(--r-cover); object-fit:cover; background:var(--panel2); box-shadow:var(--shadow-cover);}
-  ul.books li .bmain{flex:1; min-width:0;}
-  ul.books li .btitle{font:600 16px/1.25 var(--font-display); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-  ul.books li .bprog{font-size:var(--fs-caption); color:var(--dim); margin-top:2px; font-variant-numeric:tabular-nums;}
-  ul.books li.current .bprog{color:var(--accent); font-weight:600;}
-  ul.books li .bbar{height:4px; border-radius:2px; background:var(--line2); overflow:hidden; margin:6px 0 3px; max-width:240px;}
-  ul.books li .bfill{height:100%; width:0%; background:var(--gilt); border-radius:2px;}
-  ul.books li .bdrag{flex:0 0 auto; color:var(--faint); font-size:20px; padding:8px 2px; cursor:grab; line-height:1; touch-action:none; user-select:none;}
-  ul.books li.dragging{opacity:.55; background:var(--panel2); cursor:grabbing;}
-  ul.books li .bbtns{flex:0 0 auto; display:flex; align-items:center;}
-  ul.books li .bedit,
-  ul.books li .bdel{background:none; border:none; font-size:15px; min-width:36px; min-height:var(--tap); cursor:pointer; line-height:1;}
-  ul.books li .bedit{color:var(--dim);}
-  ul.books li .bdel{color:var(--danger);}
-  .backup-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:16px; padding-top:16px; border-top:1px solid var(--line);}
-  .backup-row .file-btn{min-height:40px; font-size:14px; padding:0 14px;}
-  .backup-status{font-size:var(--fs-caption); color:var(--dim);}
-
-  .pill{display:inline-block; font:600 var(--fs-label)/1.6 var(--font-body); color:var(--good); border:1px solid currentColor; border-radius:var(--r-pill); padding:0 8px; margin-left:8px; vertical-align:2px; letter-spacing:0; text-transform:none; font-variant:normal;}
-  .empty{color:var(--dim); font-size:var(--fs-small); text-align:center; padding:20px 8px;}
-  .danger{color:var(--danger); background:transparent; border:none; font-size:var(--fs-caption); cursor:pointer; padding:0;}
-  .footnote{color:var(--dim); font-size:var(--fs-caption); text-align:center; margin-top:8px;}
+  .cover-grid .none{color:var(--dim); font-size:13px; padding:8px;}
 </style>
 </head>
-<body>
-<div class="wrap">
-  <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
-  <div id="menuOverlay" class="menu-overlay" hidden>
-    <nav class="menu-card">
-      <h3>Steady</h3>
-      <a class="menu-item current" href="index.html"><span class="mi-ic">🎧</span> Audiobook</a>
-      <a class="menu-item" href="reader.html"><span class="mi-ic">📖</span> Reader</a>
-      <a class="menu-item" href="dashboard.html"><span class="mi-ic">📊</span> Dashboard</a>
-      <div class="menu-theme">
-        <div class="lbl">Appearance</div>
-        <div class="seg" id="themeSeg"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Parchment</button><button type="button" data-t="dark">Midnight</button></div>
-      </div>
-    </nav>
+<body class="app">
+<header class="apphdr">
+  <div class="brand" id="hdrBrand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--gilt)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z"/></svg><span>Steady</span></div>
+  <h1 class="hdr-title" id="hdrTitle" hidden>Shelf</h1>
+  <button id="menuBtn" class="icon-btn quiet" type="button" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</header>
+<div id="menuOverlay" class="menu-overlay" hidden>
+  <nav class="menu-card">
+    <h3>Steady</h3>
+    <div class="menu-theme">
+      <div class="lbl">Appearance</div>
+      <div class="seg" id="themeSeg"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Parchment</button><button type="button" data-t="dark">Midnight</button></div>
+    </div>
+    <div class="menu-foot" id="appVersion"></div>
+  </nav>
+</div>
+
+<main class="views">
+  <!-- Dropbox: another device got further -->
+  <div id="syncBanner" class="banner" role="dialog" aria-labelledby="syncMsg" hidden>
+    <div class="banner-top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 8.5a3.5 3.5 0 0 1 0 7"/><path d="M9 14l2 2 4-4"/></svg><div style="flex:1;min-width:0"><div id="syncMsg"></div><div id="syncSub"></div></div></div>
+    <div class="banner-actions"><button id="syncJump" class="btn btn-primary btn-sm" type="button">Jump there</button><button id="syncDismiss" class="btn btn-secondary btn-sm" type="button">Stay here</button></div>
   </div>
-  <h1>Steady</h1>
-  <div class="sub">Audiobook + Steady background noise. For your bluetooth, your batteries, and your brain.</div>
 
-  <!-- NOW PLAYING -->
-  <div class="card">
-    <div class="cardhead"><h2>Now playing</h2><button class="info-btn" type="button" aria-label="About these controls" aria-expanded="false">i</button></div>
-    <div class="info" hidden>The big button plays/pauses the audiobook <b>and</b> the background noise together — pausing stops both, so your headphones can sleep. The triangles jump back/forward (single = 15s, double = 60s). The chapter buttons change chapter — and for 30 seconds after, tapping the <b>opposite</b> one undoes an accidental change and puts you back where you were. The top bar shows your place in the whole book; the lower bar scrubs the current chapter. Connecting or disconnecting a speaker/headphones auto-rewinds 15 seconds so you don't miss anything. Tap the cover to change the picture.</div>
-
-    <div class="np-cover-wrap">
-      <img id="cover" class="cover" alt="" hidden />
-      <button id="coverEditBtn" class="cover-edit" type="button" hidden aria-label="Change cover picture">✎ Change cover</button>
+  <!-- ============ LISTEN ============ -->
+  <section id="viewListen" class="view" aria-label="Now playing">
+    <div id="npEmpty" class="np-empty" hidden>
+      <img src="icon-512.png" alt="" class="np-empty-logo">
+      <h2>Nothing on the lectern yet</h2>
+      <p>Add an audiobook to your shelf and it will wait for you here, exactly where you left off.</p>
+      <button class="btn btn-primary" type="button" data-go="shelf"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a book</button>
+      <div class="orn" style="margin:22px 24px 0"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M5 0l5 5-5 5-5-5z"/></svg></div>
     </div>
-
-    <div id="syncBanner" class="sync-banner" hidden>
-      <span id="syncMsg"></span>
-      <span class="sync-actions"><button id="syncJump" class="file-btn" type="button">Jump there</button><button id="syncDismiss" class="file-btn" type="button" aria-label="Stay here">Stay here</button></span>
+    <div id="npBook">
+      <div class="np-cover">
+        <div class="np-cover-box">
+          <img id="cover" class="cover" alt="" hidden>
+          <div id="coverPh" class="cover-ph"><span class="ph-rule"></span><span id="coverPhTitle"></span></div>
+          <div class="ribbon" aria-hidden="true"></div>
+          <button id="coverEditBtn" class="icon-btn quiet" type="button" aria-label="Change cover"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
+        </div>
+      </div>
+      <div class="np-titles">
+        <h1 id="npTitle">No book loaded</h1>
+        <button id="npMeta" class="np-meta" type="button" aria-label="Show chapters"></button>
+      </div>
+      <div class="np-bookbar" id="bookBarWrap">
+        <div class="np-lbl"><span><i class="dot gilt"></i>Whole book · <span id="bookPct">0%</span></span><span><span id="bookCur">0m</span> · <span id="bookTot"></span></span></div>
+        <div id="bookBar" class="bar"><i id="bookFill"></i></div>
+      </div>
+      <div class="np-seek">
+        <label for="seek" class="np-lbl"><span><i class="dot teal"></i>This chapter</span><span><span id="tCur">0:00</span> / <span id="tDur">0:00</span></span></label>
+        <input id="seek" class="range" type="range" min="0" max="1000" value="0" aria-label="Chapter position">
+      </div>
     </div>
+    <div class="transport" id="transport">
+      <button id="back60" class="icon-btn quiet skip" type="button" aria-label="Back 60 seconds" style="width:52px;height:52px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8 8 0 1 1 4 12.5"/><path d="M4.5 4.5v5h5"/></svg><span aria-hidden="true" style="font-size:11px">60</span></button>
+      <button id="back15" class="icon-btn skip" type="button" aria-label="Back 15 seconds" style="width:60px;height:60px"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8 8 0 1 1 4 12.5"/><path d="M4.5 4.5v5h5"/></svg><span aria-hidden="true" style="font-size:12px">15</span></button>
+      <button id="playBtn" class="play-orn" type="button" aria-label="Play"><svg aria-hidden="true" width="112" height="112" viewBox="-56 -56 112 112" style="display: block; width: 112px; height: 112px; pointer-events: none; filter: drop-shadow(0 10px 18px rgba(47,138,147,.22))"><path d="M0.0 -45.0 A6.0 6.0 0 0 1 11.6 -43.5 A6.0 6.0 0 0 1 22.5 -39.0 A6.0 6.0 0 0 1 31.8 -31.8 A6.0 6.0 0 0 1 39.0 -22.5 A6.0 6.0 0 0 1 43.5 -11.6 A6.0 6.0 0 0 1 45.0 0.0 A6.0 6.0 0 0 1 43.5 11.6 A6.0 6.0 0 0 1 39.0 22.5 A6.0 6.0 0 0 1 31.8 31.8 A6.0 6.0 0 0 1 22.5 39.0 A6.0 6.0 0 0 1 11.6 43.5 A6.0 6.0 0 0 1 0.0 45.0 A6.0 6.0 0 0 1 -11.6 43.5 A6.0 6.0 0 0 1 -22.5 39.0 A6.0 6.0 0 0 1 -31.8 31.8 A6.0 6.0 0 0 1 -39.0 22.5 A6.0 6.0 0 0 1 -43.5 11.6 A6.0 6.0 0 0 1 -45.0 0.0 A6.0 6.0 0 0 1 -43.5 -11.6 A6.0 6.0 0 0 1 -39.0 -22.5 A6.0 6.0 0 0 1 -31.8 -31.8 A6.0 6.0 0 0 1 -22.5 -39.0 A6.0 6.0 0 0 1 -11.6 -43.5 A6.0 6.0 0 0 1 0.0 -45.0 Z" fill="var(--panel)" stroke="var(--gilt)" stroke-width="1.2" stroke-linejoin="round"/><circle r="53.6" fill="none" stroke="var(--gilt)" stroke-width="2" stroke-dasharray="0.1 5.6" stroke-linecap="round"/><circle r="41.5" fill="none" stroke="var(--gilt)" stroke-width="1" stroke-dasharray="1.2 2.6"/><circle r="44" fill="var(--accent)"/></svg><svg id="playIcon" width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+      <button id="fwd15" class="icon-btn skip" type="button" aria-label="Forward 15 seconds" style="width:60px;height:60px"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 9.5A8 8 0 1 0 20 12.5"/><path d="M19.5 4.5v5h-5"/></svg><span aria-hidden="true" style="font-size:12px">15</span></button>
+      <button id="fwd60" class="icon-btn quiet skip" type="button" aria-label="Forward 60 seconds" style="width:52px;height:52px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 9.5A8 8 0 1 0 20 12.5"/><path d="M19.5 4.5v5h-5"/></svg><span aria-hidden="true" style="font-size:11px">60</span></button>
+    </div>
+    <div class="resting-note" id="restingNote" hidden>Controls wake up when a book is open</div>
+    <div class="chnav" id="chNav">
+      <button id="prevBtn" class="btn btn-secondary btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM18 5l-9 7 9 7z"/></svg>Prev chapter</button>
+      <button id="nextBtn" class="btn btn-secondary btn-sm" type="button">Next chapter<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM6 5l9 7-9 7z"/></svg></button>
+    </div>
+    <button id="noiseRow" class="quickrow" type="button" aria-label="Noise and playback settings">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2l2-5 3 10 3-8 2 5 2-2h4"/></svg>
+      <span class="qr-main"><span id="nrTitle" class="qr-title">Brown noise · 35%</span><span id="nrSub" class="qr-sub">Plays with the book</span></span>
+      <span class="qr-tune">Tune</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </section>
 
-    <div class="cover-panel" id="coverPanel" hidden>
+  <!-- ============ SHELF ============ -->
+  <section id="viewShelf" class="view" aria-label="Shelf" hidden>
+    <div id="shelfEmpty" class="shelf-empty" hidden>
+      <svg width="220" height="120" viewBox="0 0 220 120" fill="none" aria-hidden="true"><path d="M12 96h196" stroke="var(--line2)" stroke-width="4" stroke-linecap="round"/><path d="M24 100v10M196 100v10" stroke="var(--line2)" stroke-width="3" stroke-linecap="round"/><rect x="40" y="40" width="22" height="56" rx="3" stroke="var(--line2)" stroke-width="2" stroke-dasharray="4 4"/><rect x="68" y="30" width="18" height="66" rx="3" stroke="var(--line2)" stroke-width="2" stroke-dasharray="4 4"/><rect x="92" y="48" width="26" height="48" rx="3" stroke="var(--line2)" stroke-width="2" stroke-dasharray="4 4"/><path d="M150 24l2.2 5.6 5.8.6-4.4 3.9 1.3 5.9-4.9-3.1-4.9 3.1 1.3-5.9-4.4-3.9 5.8-.6z" fill="var(--gilt)"/><circle cx="176" cy="52" r="2" fill="var(--gilt)"/><circle cx="132" cy="18" r="1.5" fill="var(--gilt)"/></svg>
+      <h2>Your shelf is bare</h2>
+      <p>Add a folder of chapter files, or on iPhone pick the files or a .zip. Every book you add remembers where you left off.</p>
+    </div>
+    <div class="add-row" id="addRow">
+      <label class="btn btn-primary" for="folderPick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Add a book</label>
+      <input id="folderPick" type="file" webkitdirectory directory multiple hidden>
+      <label class="btn btn-secondary" for="filePick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Files or .zip</label>
+      <input id="filePick" type="file" accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.wav,.flac,.opus,.zip,application/zip" multiple hidden>
+    </div>
+    <div id="addStatus" class="adding" role="status" aria-live="polite" hidden>
+      <div class="adding-ph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div>
+      <div style="flex:1;min-width:0">
+        <div class="adding-title" id="addTitle"></div>
+        <div class="adding-bar"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Loading"><i id="addFill"></i></div><span id="addPct"></span></div>
+        <div class="adding-note" id="addNote"></div>
+      </div>
+      <button id="clearBtn" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+    </div>
+    <ul id="bookList" class="booklist"></ul>
+
+    <div class="sect-head"><span class="eyebrow">backup &amp; sync</span><button class="icon-btn quiet help-btn" type="button" data-help="helpBackup" aria-label="About backup and sync" aria-expanded="false" style="width:32px;height:32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg></button></div>
+    <div class="help" id="helpBackup" hidden><span>Moving to a new phone? <b>Export backup</b> saves every book and your place in each to one file; <b>Import backup</b> on the new device restores it. <b>Dropbox</b> keeps your place in sync between devices (each person uses their own Dropbox) and never uploads the books themselves. On iPhone, which can’t pick folders: in Files, long-press the book’s folder → Compress, then add the .zip.</span></div>
+    <div class="backup-btns">
+      <button id="exportBtn" class="btn btn-secondary btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Export backup</button>
+      <label class="btn btn-secondary btn-sm" for="importFile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Import backup</label>
+      <input id="importFile" type="file" accept=".steadybak,application/octet-stream" hidden>
+    </div>
+    <div id="backupStatus" class="backup-status"></div>
+    <button id="dbxBtn" class="quickrow" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 8.5a3.5 3.5 0 0 1 0 7"/><path d="M12 12v8M9 17l3 3 3-3"/></svg>
+      <span class="qr-main"><span id="dbxTitle" class="qr-title">Dropbox sync</span><span id="dbxStatus" class="qr-sub">Keep your place in sync between devices</span></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+    <div id="savedPill" class="footnote">Books stay on this device. Only your place in each book syncs.</div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastMsg"></span><button id="toastUndo" class="btn btn-sm" type="button">Undo</button></div>
+
+<nav class="tabbar" id="tabbar" aria-label="Steady sections">
+  <a class="tab" href="index.html#listen" data-tab="listen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/></svg><span>Listen</span></a>
+  <a class="tab" href="index.html#shelf" data-tab="shelf"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="4" height="16" rx="1"/><rect x="9" y="4" width="4" height="16" rx="1"/><path d="M15.5 5.2l4.2-1 3.6 15-4.2 1z"/></svg><span>Shelf</span></a>
+  <a class="tab" href="reader.html" data-tab="read"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-1.6-1.4-4-2-8-1.5v13c4-.5 6.4.1 8 1.5 1.6-1.4 4-2 8-1.5v-13c-4-.5-6.4.1-8 1.5z"/><path d="M12 6.5v13"/></svg><span>Read</span></a>
+  <a class="tab" href="dashboard.html" data-tab="stats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5" y="11" width="3.5" height="7" rx="1"/><rect x="10.25" y="6" width="3.5" height="12" rx="1"/><rect x="15.5" y="9" width="3.5" height="9" rx="1"/></svg><span>Stats</span></a>
+</nav>
+
+<!-- ============ SHEETS ============ -->
+<div id="noiseSheet" class="sheet-wrap" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet" aria-label="Noise and playback">
+    <div class="grip"></div>
+    <div class="sheet-head"><h2>Noise &amp; playback</h2><button class="icon-btn quiet" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sheet-body">
+      <div class="sect-head"><span class="eyebrow">background noise</span><button class="icon-btn quiet help-btn" type="button" data-help="helpNoise" aria-label="About background noise" aria-expanded="false" style="width:32px;height:32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg></button></div>
+      <div class="help" id="helpNoise" hidden><span>A steady hush under the narration keeps Bluetooth headphones from dozing off in quiet passages. Play and pause control both together; your phone’s volume buttons set how loud the whole thing is. Add your own sound (rain, a fan…) with <b>Add a sound</b>.</span></div>
+      <div id="noiseType" class="seg" role="radiogroup" aria-label="Noise type"></div>
+      <div class="chips" id="noiseChips">
+        <label class="btn btn-ghost btn-sm chip-add" for="noiseFile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a sound</label>
+        <input id="noiseFile" type="file" accept="audio/*" multiple hidden>
+      </div>
+      <div class="ctl-row">
+        <label for="noiseVol">Level<small>under the book</small></label>
+        <button id="noiseM" class="icon-btn" type="button" aria-label="Quieter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <input id="noiseVol" class="range" type="range" min="0" max="100" value="35" aria-label="Noise level">
+        <button id="noiseP" class="icon-btn" type="button" aria-label="Louder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <span id="noiseVolVal" class="ctl-val">35%</span>
+      </div>
+      <div class="orn" style="margin:18px 0 0"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M5 0l5 5-5 5-5-5z"/></svg></div>
+      <div class="sect-head"><span class="eyebrow">audiobook</span><button class="icon-btn quiet help-btn" type="button" data-help="helpBook" aria-label="About audiobook settings" aria-expanded="false" style="width:32px;height:32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg></button></div>
+      <div class="help" id="helpBook" hidden><span>Speed snaps to set steps from 0.5× to 3×; voices keep their natural pitch. Resuming after more than a few seconds rewinds 15 s so you catch the lead-in, and connecting or disconnecting headphones does the same.</span></div>
+      <div class="ctl-row">
+        <label for="speedRange">Speed</label>
+        <button id="speedM" class="icon-btn" type="button" aria-label="Slower"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <input id="speedRange" class="range" type="range" min="0" max="8" step="1" value="2" aria-label="Playback speed">
+        <button id="speedP" class="icon-btn" type="button" aria-label="Faster"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <span id="speedVal" class="ctl-val">1×</span>
+      </div>
+      <div class="ctl-ends" aria-hidden="true"><span>0.5×</span><span>3×</span></div>
+    </div>
+  </section>
+</div>
+
+<div id="chaptersCard" class="sheet-wrap" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet sheet-tall" aria-label="Chapters">
+    <div class="grip"></div>
+    <div class="sheet-head"><div><h2>Chapters</h2><div id="chSub" class="sheet-sub"></div></div><button class="icon-btn quiet" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <ol id="trackList" class="tracklist"></ol>
+  </section>
+</div>
+
+<div id="coverPanel" class="sheet-wrap" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet" aria-label="Choose a cover">
+    <div class="grip"></div>
+    <div class="sheet-head"><h2>Cover</h2><button class="icon-btn quiet" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sheet-body">
       <div class="cover-grid" id="coverGrid"></div>
-      <div style="display:flex; gap:8px; justify-content:center; margin-top:10px;">
-        <label class="file-btn" for="coverFile">⬆ Upload image</label>
-        <input id="coverFile" type="file" accept="image/*" hidden />
-        <button class="file-btn" id="coverDone" type="button">Done</button>
+      <div class="backup-btns" style="justify-content:center">
+        <label class="btn btn-secondary btn-sm" for="coverFile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Upload image</label>
+        <input id="coverFile" type="file" accept="image/*" hidden>
+        <button class="btn btn-primary btn-sm" id="coverDone" type="button">Done</button>
       </div>
     </div>
-
-    <div class="np-title" id="npTitle">No book loaded</div>
-    <div class="np-meta" id="npMeta">Load a book below to begin</div>
-
-    <!-- whole-book progress (visual only, not scrubbable) -->
-    <div class="bookbar" id="bookBar" hidden>
-      <span class="bt" id="bookCur">0:00</span>
-      <div class="bookbar-track"><div class="bookbar-fill" id="bookFill"></div></div>
-      <span class="bt" id="bookTot">0:00</span>
-    </div>
-
-    <!-- current chapter scrub -->
-    <div class="seek">
-      <span class="t" id="tCur">0:00</span>
-      <button class="nudge" id="seekM" type="button" aria-label="Back 5 seconds">−</button>
-      <input type="range" id="seek" min="0" max="1000" value="0" step="1" />
-      <button class="nudge" id="seekP" type="button" aria-label="Forward 5 seconds">+</button>
-      <span class="t" id="tDur">0:00</span>
-    </div>
-
-    <!-- play/pause on its own, big -->
-    <div class="controls controls-play">
-      <button class="btn play" id="playBtn" aria-label="Play">
-        <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-      </button>
-    </div>
-
-    <!-- jump buttons: triangles (single = 15s, double = 60s) -->
-    <div class="controls controls-jump">
-      <button class="jbtn" id="back60" type="button" aria-label="Back 60 seconds">
-        <svg viewBox="0 0 24 24"><polygon points="21,5 21,19 13,12"/><polygon points="12,5 12,19 4,12"/></svg>
-        <span>60s</span>
-      </button>
-      <button class="jbtn" id="back15" type="button" aria-label="Back 15 seconds">
-        <svg viewBox="0 0 24 24"><polygon points="17,4 17,20 5,12"/></svg>
-        <span>15s</span>
-      </button>
-      <button class="jbtn" id="fwd15" type="button" aria-label="Forward 15 seconds">
-        <svg viewBox="0 0 24 24"><polygon points="7,4 7,20 19,12"/></svg>
-        <span>15s</span>
-      </button>
-      <button class="jbtn" id="fwd60" type="button" aria-label="Forward 60 seconds">
-        <svg viewBox="0 0 24 24"><polygon points="3,5 3,19 11,12"/><polygon points="12,5 12,19 20,12"/></svg>
-        <span>60s</span>
-      </button>
-    </div>
-
-    <!-- chapter navigation -->
-    <div class="controls controls-ch">
-      <button class="chbtn" id="prevBtn" type="button"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg> Prev chapter</button>
-      <button class="chbtn" id="nextBtn" type="button">Next chapter <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
-    </div>
-  </div>
-
-  <!-- SOUND -->
-  <div class="card">
-    <div class="cardhead"><h2>Background noise</h2><button class="info-btn" type="button" aria-label="About background noise" aria-expanded="false">i</button></div>
-    <div class="info" hidden>Levels are matched to the audiobook, so 100% noise ≈ book loudness — keep it low, just enough to fill the silences. Brown is the deepest/rumbliest, white the hissiest. Tap <b>＋</b> to add your own looping noise file; it'll be normalized to the same scale.</div>
-    <div class="ntype">
-      <span class="ntype-lbl">Type</span>
-      <div class="seg segwrap" id="noiseType"></div>
-    </div>
-    <input id="noiseFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.wav,.flac,.opus" multiple hidden />
-    <div class="row">
-      <label>Noise level</label>
-      <button class="nudge" id="noiseM" type="button" aria-label="Lower noise level">−</button>
-      <input type="range" id="noiseVol" min="0" max="100" value="35" />
-      <button class="nudge" id="noiseP" type="button" aria-label="Raise noise level">+</button>
-      <span class="val" id="noiseVolVal">35%</span>
-    </div>
-  </div>
-
-  <!-- PLAYBACK -->
-  <div class="card">
-    <div class="cardhead"><h2>Audiobook</h2><button class="info-btn" type="button" aria-label="About audiobook settings" aria-expanded="false">i</button></div>
-    <div class="info" hidden>Volume and speed apply to the book only — the background noise has its own level above. Drag the speed slider from 0.5× to 3×; it snaps to set steps.</div>
-    <div class="row" id="bookVolRow">
-      <label>Book volume</label>
-      <button class="nudge" id="bookM" type="button" aria-label="Lower book volume">−</button>
-      <input type="range" id="bookVol" min="0" max="100" value="100" />
-      <button class="nudge" id="bookP" type="button" aria-label="Raise book volume">+</button>
-      <span class="val" id="bookVolVal">100%</span>
-    </div>
-    <div class="info" id="bookVolNote" hidden>On iPhone the book always plays at your phone's volume (iOS doesn't allow apps to set it) — use the phone's side buttons for overall loudness, and the <b>background noise level</b> above to sit the noise under the book.</div>
-    <div class="row">
-      <label>Speed</label>
-      <button class="nudge" id="speedM" type="button" aria-label="Slower">−</button>
-      <input type="range" id="speedRange" min="0" max="8" step="1" value="2" />
-      <button class="nudge" id="speedP" type="button" aria-label="Faster">+</button>
-      <span class="val" id="speedVal">1×</span>
-    </div>
-    <div class="slider-ends"><span>0.5×</span><span>3×</span></div>
-  </div>
-
-  <!-- LIBRARY -->
-  <div class="card">
-    <div class="cardhead"><h2>Bookshelf</h2><button class="info-btn" type="button" aria-label="About the library" aria-expanded="false">i</button></div>
-    <div class="info" hidden>Add a whole book <b>folder</b> (sub-folders and cover art are pulled in automatically) or loose files. <b>On iPhone</b> (which can’t pick folders): in the Files app, long-press the book’s folder → <b>Compress</b>, then tap <b>＋ Add files</b> and pick the <b>.zip</b> — every sub-folder comes along. Tap a book to open it — each one remembers where you left off. Drag <b>⠿</b> to reorder, <b>✎</b> to rename, <b>✕</b> to remove. <b>☁ Connect Dropbox</b> keeps your place in each book in sync between your devices (each person uses their own Dropbox; only a tiny file per book is stored, in Dropbox/Apps/Steady Audiobooks). <b>Export backup</b> saves everything (books + your place) to a file you can move to another device and <b>Import</b> there.</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-      <label class="file-btn primary" for="folderPick">📁 Add a book (folder)</label>
-      <input id="folderPick" type="file" webkitdirectory directory multiple hidden />
-      <label class="file-btn" for="filePick">＋ Add files or .zip</label>
-      <input id="filePick" type="file" accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.wav,.flac,.opus,.zip,application/zip" multiple hidden />
-    </div>
-    <div id="addStatus" class="add-status" hidden></div>
-    <ul class="books" id="bookList"><li class="empty">No books yet. Tap “Add a book” and pick a book’s folder. Add as many as you like — each one remembers where you left off.</li></ul>
-    <div class="backup-row">
-      <button class="file-btn" id="exportBtn" type="button">⬇ Export backup</button>
-      <label class="file-btn" for="importFile">⬆ Import backup</label>
-      <input id="importFile" type="file" accept=".steadybak,application/octet-stream" hidden />
-      <span id="backupStatus" class="backup-status"></span>
-    </div>
-    <div class="backup-row">
-      <button class="file-btn" id="dbxBtn" type="button">☁ Connect Dropbox</button>
-      <span id="dbxStatus" class="backup-status"></span>
-    </div>
-  </div>
-
-  <!-- CURRENT BOOK CHAPTERS -->
-  <div class="card" id="chaptersCard" style="display:none">
-    <div class="cardhead"><h2>Chapters <span id="savedPill"></span></h2><button class="info-btn" type="button" aria-label="About chapters" aria-expanded="false">i</button></div>
-    <div class="info" hidden>The files in the current book, in play order. Tap any chapter to jump to it; the book auto-advances from one to the next.</div>
-    <ul class="tracks" id="trackList"></ul>
-    <div class="hint"><button class="danger" id="clearBtn">Remove this book</button></div>
-  </div>
-
-  <div class="footnote">Books stay on this device. Nothing is uploaded — Dropbox sync, if you turn it on, stores only your place in each book.</div>
-  <div class="footnote" id="appVersion" style="margin-top:4px; opacity:.65;"></div>
+  </section>
 </div>
 
 <audio id="audio" preload="auto"></audio>
@@ -364,13 +394,17 @@ const fmt = s => {
 };
 const naturalSort = (a,b) => a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'});
 // set the coloured fill portion of a range slider (0–100)
-const setP = (el, pct) => el.style.setProperty('--p', Math.max(0, Math.min(100, pct)).toFixed(1) + '%');
+const setP = (el, pct) => { const v = Math.max(0, Math.min(100, pct)).toFixed(1) + '%'; el.style.setProperty('--p', v); el.style.setProperty('--pct', v); };
+const fmtHM = sec => { sec = Math.max(0, Math.round(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h}h ${String(m).padStart(2,'0')}m` : `${m}m`; };
+const escH = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SPINES = ['--spine-oxblood','--spine-blue','--spine-sage','--spine-caramel','--spine-rose','--spine-mint'];
+const spineOf = t => { let h = 0; for (const c of (t || 'x')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `var(${SPINES[h % SPINES.length]})`; };
 
 // ---------- settings (localStorage) ----------
 const LS = 'steady.state.v2';
 // Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
 // at the bottom of the page reflects what's actually live.
-const APP_VERSION = 'v44';
+const APP_VERSION = 'v45';
 const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
 let saveTimer = null;
@@ -646,6 +680,9 @@ function setCover(blob){
   } else {
     img.removeAttribute('src'); img.hidden = true;
   }
+  $('coverPh').hidden = !!blob;
+  $('coverPh').style.background = spineOf(active && active.title);
+  $('coverPhTitle').textContent = active ? active.title : '';
   $('coverEditBtn').hidden = !active;   // offer "change cover" whenever a book is open
   updateSession(isPlaying ? 'playing' : 'paused');   // refresh lock-screen artwork
 }
@@ -793,10 +830,22 @@ async function expandZips(files){
 // Shows live progress, can't be double-started, never hangs silently (each chapter write has
 // a time limit), and cleans up after itself if anything fails.
 let adding = false;
-const setAddStatus = m => { const el = $('addStatus'); el.textContent = m || ''; el.hidden = !m; };
+let addCancel = false;
+// The "Binding <title>… 42% loaded" card. pct drives the bar; with no pct the bar sits empty.
+function setAddStatus(msg, pct, title){
+  const el = $('addStatus');
+  if (!msg && pct == null){ el.hidden = true; return; }
+  el.hidden = false;
+  $('addTitle').innerHTML = title ? `Binding <i>${escH(title)}</i>…` : escH(msg);
+  $('addNote').textContent = title ? (msg || '') : '';
+  const p = Math.max(0, Math.min(100, pct || 0));
+  $('addFill').style.width = p + '%';
+  $('addPct').textContent = pct == null ? '' : p + '% loaded';
+  el.querySelector('[role=progressbar]').setAttribute('aria-valuenow', p);
+}
 function setAddBusy(on){
   adding = on;
-  document.querySelectorAll('label[for="folderPick"], label[for="filePick"]').forEach(l => l.classList.toggle('busy', on));
+  $('addRow').classList.toggle('busy', on);
   $('folderPick').disabled = on; $('filePick').disabled = on;
 }
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
@@ -804,6 +853,7 @@ const yieldUI = () => new Promise(r => setTimeout(r, 0));
 const fmtMB = b => (b / 1048576 >= 1024 ? (b / 1073741824).toFixed(1) + ' GB' : Math.round(b / 1048576) + ' MB');
 async function addBook(files){
   if (adding) return;
+  addCancel = false;
   let all = Array.from(files);
   if (all.some(isZip)){
     setAddBusy(true); setAddStatus('Opening zip…');
@@ -838,14 +888,15 @@ async function addBook(files){
     };
     for (let i = 0; i < arr.length; i++){
       const f = arr[i];
-      setAddStatus(`Adding “${meta.title}” — chapter ${i+1} of ${arr.length} (${Math.round(i/arr.length*100)}%). Keep the app open.`);
+      if (addCancel) throw Object.assign(new Error('cancelled'), { cancelled: true });
+      setAddStatus(`Chapter ${i+1} of ${arr.length} · keep the app open`, Math.round(i/arr.length*100), meta.title);
       await yieldUI();   // let the progress text paint
       const blob = f.zipEntry ? await withTimeout(zipEntryBlob(f.zipFile, f.zipEntry), 180000, `unzipping “${f.name}” stalled.`) : f;
       await withTimeout(idbPut('tracks', trackKey(id, i), { name:f.name, path:pathOf(f), blob }, 85000),
         180000, `saving chapter ${i+1} (“${f.name}”) stalled. If the files are in Google Drive/iCloud, download them to the device first, then add the book again.`);
       written = i + 1;
     }
-    setAddStatus('Finishing up…');
+    setAddStatus('Finishing up…', 100, meta.title);
     await idbPut('covers', id, all.filter(isImage));   // all candidate images, for the cover picker
     await idbPut('meta', id, meta);                    // written LAST: a book only exists once it's complete
     setAddStatus('');
@@ -857,6 +908,7 @@ async function addBook(files){
     setAddStatus('');
     // Drop the half-written chapters so a failed import doesn't quietly eat storage.
     for (let i = 0; i < written; i++) await idbDel('tracks', trackKey(id, i)).catch(()=>{});
+    if (err && err.cancelled) return;   // she tapped Cancel — partial chapters already cleaned up
     let msg = (err && (err.message || err.name)) || String(err);
     if (err && err.name === 'QuotaExceededError') msg = 'the device ran out of storage space for Steady. Remove a book or free up space, then try again.';
     alert('Couldn’t add that book: ' + msg);
@@ -879,8 +931,6 @@ async function openBook(id){
   lastListenAt = meta.lastListenedAt || 0;   // smart-resume: gap since she last listened
   $('coverPanel').hidden = true;
   setCover(meta.cover || null);
-  $('chaptersCard').style.display = tracks.length ? '' : 'none';
-  $('savedPill').innerHTML = `<span class="pill">${tracks.length} files</span>`;
   renderList();
   cueTrack(Math.min(meta.index||0, tracks.length-1), meta.time||0, false);
   paintLibraryActive();
@@ -928,7 +978,7 @@ async function deleteBook(id, title){
   if (active && active.id === id){
     await pause(); revokeUrls(); tracks = []; active = null; setCover(null);
     S.activeId = null; persist();
-    $('chaptersCard').style.display = 'none';
+    $('chaptersCard').hidden = true;
     audio.removeAttribute('src'); updateNowPlaying();
   }
   renderLibrary();
@@ -959,7 +1009,12 @@ function renderRowProgress(li, m){
   if (info && info.total > 0){
     if (bbar) bbar.style.display = '';
     if (fill) fill.style.width = Math.max(0, Math.min(100, info.elapsed / info.total * 100)).toFixed(1) + '%';
-    prog.textContent = fmt(info.elapsed) + ' / ' + fmt(info.total);
+    prog.textContent = `Chapter ${(m.index||0)+1} of ${m.count} · ${fmtHM(info.elapsed)} / ${fmtHM(info.total)}`;
+    const st = li.querySelector('.bstat');
+    if (st && !(active && m.id === active.id)){
+      const done = info.elapsed / info.total > 0.995;
+      st.hidden = !done; st.className = 'bstat done'; st.textContent = 'Finished';
+    }
   } else {
     if (bbar) bbar.style.display = 'none';   // durations not known yet → hide bar
     const started = (m.index || 0) || (m.time || 0) > 5;
@@ -973,25 +1028,25 @@ async function renderLibrary(){
   const rank = m => (m.order != null ? m.order : -(m.addedAt||0));
   metas.sort((a,b) => rank(a) - rank(b));
   const ul = $('bookList');
-  if (!metas.length){
-    ul.innerHTML = '<li class="empty">No books yet. Tap “Add a book” and pick a book’s folder. Add as many as you like — each one remembers where you left off.</li>';
-    return;
-  }
+  $('shelfEmpty').hidden = metas.length > 0;
+  if (!metas.length){ ul.innerHTML = ''; return; }
   ul.innerHTML = '';
   for (const m of metas){
     const li = document.createElement('li');
     li.dataset.id = m.id;
     if (active && m.id === active.id) li.classList.add('current');
-    let coverHtml = '<div class="bcov"></div>';
+    let coverHtml = `<div class="bcov cover-ph" style="background:${spineOf(m.title)}"><span class="ph-rule"></span>${escH(m.title)}</div>`;
     if (m.cover){ const u = URL.createObjectURL(m.cover); libCoverUrls.push(u); coverHtml = `<img class="bcov" src="${u}" alt="">`; }
-    li.innerHTML = `<span class="bdrag" aria-label="Drag to reorder" title="Drag to reorder">⠿</span>`
+    const isNow = !!(active && m.id === active.id);
+    li.innerHTML = `<button class="icon-btn quiet bdrag" type="button" aria-label="Drag to reorder"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.6"/><circle cx="10" cy="3" r="1.6"/><circle cx="4" cy="9" r="1.6"/><circle cx="10" cy="9" r="1.6"/><circle cx="4" cy="15" r="1.6"/><circle cx="10" cy="15" r="1.6"/></svg></button>`
       + coverHtml
-      + `<div class="bmain"><div class="btitle"></div><div class="bbar"><div class="bfill"></div></div><div class="bprog"></div></div>`
-      + `<div class="bbtns"><button class="bedit" aria-label="Rename">✎</button><button class="bdel" aria-label="Remove">✕</button></div>`;
+      + `<div class="bmain"><div class="bstat now"${isNow ? '' : ' hidden'}><i class="dot teal"></i>Now playing</div><div class="btitle"></div><div class="bprog"></div><div class="bar bbar"><i class="bfill"></i></div></div>`
+      + `<div class="bbtns"><button class="icon-btn quiet bedit" type="button" aria-label="Rename"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>`
+      + `<button class="icon-btn quiet bdel" type="button" aria-label="Remove from shelf"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
     li.querySelector('.btitle').textContent = m.title;
     renderRowProgress(li, m);
-    li.querySelector('.bmain').onclick = () => openBook(m.id);
-    li.querySelector('.bcov').onclick = () => openBook(m.id);
+    li.querySelector('.bmain').onclick = () => { openBook(m.id); showTab('listen'); };
+    li.querySelector('.bcov').onclick = () => { openBook(m.id); showTab('listen'); };
     li.querySelector('.bedit').onclick = e => { e.stopPropagation(); renameBook(m.id, m.title); };
     li.querySelector('.bdel').onclick = e => { e.stopPropagation(); deleteBook(m.id, m.title); };
     li.querySelector('.bdrag').addEventListener('pointerdown', e => startDrag(e, li));
@@ -1040,8 +1095,11 @@ async function commitOrder(){
   }
 }
 function paintLibraryActive(){
-  document.querySelectorAll('#bookList li').forEach(li =>
-    li.classList.toggle('current', !!active && li.dataset.id === active.id));
+  document.querySelectorAll('#bookList li').forEach(li => {
+    const on = !!active && li.dataset.id === active.id;
+    li.classList.toggle('current', on);
+    const st = li.querySelector('.bstat.now'); if (st) st.hidden = !on;
+  });
 }
 function updateLibraryRow(m){
   const li = document.querySelector(`#bookList li[data-id="${m.id}"]`);
@@ -1066,20 +1124,30 @@ function trackLabel(t){
   return p.replace(/\.[^.]+$/, '');           // strip extension
 }
 
+const TICK = '<svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+function updateChSub(){
+  if (!active){ $('chSub').textContent = ''; return; }
+  let s = `${active.title} · ${active.index+1} of ${tracks.length}`;
+  if (bookTotal > 0) s += ` · ${fmtHM(bookTotal - ((bookOffsets[active.index]||0) + (audio.currentTime||0)))} left`;
+  $('chSub').textContent = s;
+}
 function renderList(){
   const ul = $('trackList');
   if (!tracks.length){ ul.innerHTML = '<li class="empty">No chapters yet.</li>'; return; }
   computeCommonPrefix();
   const cur = active ? active.index : -1;
+  const durs = (active && active.durations) || [];
   ul.innerHTML = '';
   tracks.forEach((t, i) => {
     const li = document.createElement('li');
-    if (i === cur) li.className = 'current';
-    li.innerHTML = `<span class="n">${i+1}</span><span class="name"></span>`;
+    if (i === cur){ li.className = 'current'; li.setAttribute('aria-current', 'true'); }
+    else if (i < cur) li.className = 'done';
+    li.innerHTML = `<span class="n">${i+1}</span><span class="name"></span><span class="d">${durs[i] ? fmt(durs[i]) : ''}</span>${i < cur ? TICK : '<span class="tick"></span>'}`;
     li.querySelector('.name').textContent = trackLabel(t);
-    li.onclick = () => { cueTrack(i, 0, isPlaying); };
+    li.onclick = () => { cueTrack(i, 0, isPlaying); closeSheets(); };
     ul.appendChild(li);
   });
+  updateChSub();
 }
 
 // ---------- core playback ----------
@@ -1223,9 +1291,14 @@ audio.addEventListener('durationchange', () => { $('tDur').textContent = fmt(aud
 function updateNowPlaying(){
   const t = active ? tracks[active.index] : null;
   $('npTitle').textContent = active ? active.title : 'No book loaded';
-  $('npMeta').textContent = t ? `${trackLabel(t)} · ${active.index+1} of ${tracks.length}` : 'Load a book below to begin';
+  $('npMeta').innerHTML = t ? `Chapter ${active.index+1} of ${tracks.length} · <i>${escH(trackLabel(t))}</i>` : '';
   $('coverEditBtn').hidden = !active;
-  if (!active){ $('bookBar').hidden = true; $('coverPanel').hidden = true; }
+  // empty lectern vs. a book on it
+  $('npEmpty').hidden = !!active; $('npBook').hidden = !active;
+  $('transport').classList.toggle('resting', !active);
+  $('restingNote').hidden = !!active; $('chNav').hidden = !active;
+  if (!active){ $('bookBarWrap').hidden = true; $('coverPanel').hidden = true; $('chaptersCard').hidden = true; }
+  updateNoiseRow();
   updateSession('paused');
 }
 
@@ -1247,14 +1320,15 @@ function computeOffsets(){
   bookTotal = acc;
 }
 function updateBookBar(){
-  const bar = $('bookBar');
-  if (!active || !tracks.length || bookTotal <= 0){ bar.hidden = true; return; }
-  bar.hidden = false;
+  const wrap = $('bookBarWrap');
+  if (!active || !tracks.length || bookTotal <= 0){ wrap.hidden = true; return; }
+  wrap.hidden = false;
   const elapsed = (bookOffsets[active.index] || 0) + (audio.currentTime || 0);
   const pct = Math.max(0, Math.min(100, elapsed / bookTotal * 100));
   $('bookFill').style.width = pct.toFixed(2) + '%';
-  $('bookCur').textContent = fmt(elapsed);     // h:mm:ss (or m:ss under an hour)
-  $('bookTot').textContent = fmt(bookTotal);
+  $('bookPct').textContent = Math.floor(pct) + '%';
+  $('bookCur').textContent = fmtHM(elapsed);
+  $('bookTot').textContent = fmtHM(bookTotal - elapsed) + ' left';
 }
 let durToken = 0;
 async function ensureDurations(){
@@ -1276,9 +1350,9 @@ async function ensureDurations(){
 // ---------- UI: transport ----------
 function setPlayIcon(playing){
   $('playIcon').innerHTML = playing
-    ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>'   // pause
-    : '<path d="M8 5v14l11-7z"/>';                // play
-  $('playBtn').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    ? '<rect x="6" y="5" width="4.5" height="14" rx="1"/><rect x="13.5" y="5" width="4.5" height="14" rx="1"/>'   // pause
+    : '<path d="M8.5 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L10 4.34a1 1 0 0 0-1.5.86z"/>';            // play
+  $('playBtn').setAttribute('aria-label', playing ? 'Pause book and noise' : 'Play book and noise');
 }
 // jump forward/back, carrying across track boundaries (clamped to the whole book)
 function skip(sec){
@@ -1315,6 +1389,7 @@ function navNext(){
   }
   navUndo = { dir:'next', index:active.index, time:audio.currentTime||0, at:Date.now() };
   nextTrack(false);
+  offerNavUndo();
 }
 function navPrev(){
   if (!active) return;
@@ -1323,6 +1398,21 @@ function navPrev(){
   }
   navUndo = { dir:'prev', index:active.index, time:audio.currentTime||0, at:Date.now() };
   prevTrack();
+  offerNavUndo();
+}
+let toastTimer = null;
+function showToast(msg, onUndo, ms){
+  $('toastMsg').textContent = msg;
+  $('toastUndo').hidden = !onUndo;
+  $('toastUndo').onclick = () => { hideToast(); if (onUndo) onUndo(); };
+  $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, ms || 30000);
+}
+function hideToast(){ clearTimeout(toastTimer); $('toast').hidden = true; }
+function offerNavUndo(){
+  if (!navUndo || !active) return;
+  const u = navUndo;
+  showToast(`Now Chapter ${active.index+1} of ${tracks.length}`, () => { if (navUndo === u){ navUndo = null; cueTrack(u.index, u.time, isPlaying); } }, NAV_UNDO_MS);
 }
 $('playBtn').onclick = togglePlay;
 $('nextBtn').onclick = navNext;
@@ -1388,7 +1478,7 @@ async function setActiveCover(blob){
   renderLibrary();
   openCoverPanel();   // refresh thumbnails + selection highlight
 }
-$('coverEditBtn').onclick = () => { const p=$('coverPanel'); if(p.hidden) openCoverPanel(); else p.hidden=true; };
+$('coverEditBtn').onclick = () => openCoverPanel();
 $('coverDone').onclick = () => { $('coverPanel').hidden = true; };
 $('coverFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) setActiveCover(f); e.target.value=''; });
 
@@ -1410,7 +1500,7 @@ seek.addEventListener('change', () => {
 // reset .value so re-picking the same folder still fires 'change'
 $('filePick').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value=''; addBook(fs); });
 $('folderPick').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value=''; addBook(fs); });
-$('clearBtn').onclick = () => { if (active) deleteBook(active.id, active.title); };
+$('clearBtn').onclick = () => { addCancel = true; setAddStatus('Cancelling…', 0); };   // Cancel an add in progress
 
 // ---------- backup: export / import everything ----------
 const BACKUP_STORES = ['meta','tracks','noise','covers'];
@@ -1542,25 +1632,37 @@ async function loadNoiseList(){
 }
 function renderNoiseTypes(){
   const seg = $('noiseType'); seg.innerHTML = '';
-  const mk = (type,label) => { const b=document.createElement('button'); b.textContent=label; if(type===S.noiseType) b.classList.add('on'); b.onclick=()=>selectNoise(type); return b; };
+  const mk = (type,label) => { const b=document.createElement('button'); b.type='button'; b.textContent=label; b.setAttribute('role','radio');
+    const on = type===S.noiseType; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.onclick=()=>selectNoise(type); return b; };
   seg.appendChild(mk('brown','Brown'));
   seg.appendChild(mk('pink','Pink'));
   seg.appendChild(mk('white','White'));
+  seg.appendChild(mk('off','Off'));
+  // your own sounds: chips, before the "Add a sound" button
+  const chips = $('noiseChips');
+  chips.querySelectorAll('.chip').forEach(c => c.remove());
+  const add = chips.querySelector('.chip-add');
   for (const n of customNoises){
     const type = 'c:'+n.id;
-    const b = document.createElement('button');
-    b.className = 'custom' + (type===S.noiseType ? ' on' : '');
-    b.innerHTML = '<span class="cn"></span><span class="cx" aria-label="Remove">✕</span>';
-    b.querySelector('.cn').textContent = n.name;
-    b.onclick = () => selectNoise(type);
-    b.querySelector('.cx').onclick = e => { e.stopPropagation(); deleteNoise(n.id, n.name); };
-    seg.appendChild(b);
+    const c = document.createElement('span');
+    c.className = 'chip' + (type===S.noiseType ? ' on' : '');
+    c.setAttribute('role','radio'); c.setAttribute('aria-checked', type===S.noiseType);
+    c.innerHTML = '<span class="cn"></span><button class="icon-btn quiet" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    c.querySelector('.cn').textContent = n.name;
+    c.querySelector('button').setAttribute('aria-label', 'Remove ' + n.name);
+    c.onclick = () => selectNoise(type);
+    c.querySelector('button').onclick = e => { e.stopPropagation(); deleteNoise(n.id, n.name); };
+    chips.insertBefore(c, add);
   }
-  seg.appendChild(mk('off','Off'));
-  const add = document.createElement('label');
-  add.className = 'segadd'; add.setAttribute('for','noiseFile'); add.textContent = '＋';
-  add.title = 'Add your own noise file';
-  seg.appendChild(add);
+  updateNoiseRow();
+}
+// Now Playing's "Brown noise · 35%" row
+function updateNoiseRow(){
+  if (!$('nrTitle')) return;
+  const t = S.noiseType, custom = t.startsWith('c:') ? customNoises.find(n => 'c:'+n.id === t) : null;
+  const name = t === 'off' ? 'Noise off' : custom ? custom.name : (t[0].toUpperCase() + t.slice(1) + ' noise');
+  $('nrTitle').textContent = t === 'off' ? name : `${name} · ${S.noiseVol}%`;
+  $('nrSub').textContent = (t === 'off' ? 'Tap to add a steady hush under the book' : 'Plays with the book') + ` · speed ${S.speed}×`;
 }
 function selectNoise(type){
   S.noiseType = type; persist(); renderNoiseTypes();
@@ -1597,19 +1699,13 @@ noiseVol.addEventListener('input', () => {
   $('noiseVolVal').textContent = S.noiseVol + '%';
   setP(noiseVol, S.noiseVol);
   applyNoiseVol();
+  updateNoiseRow();
 });
 // On release (and via the +/- taps, which also fire 'change'), re-bake the noise file to the
 // new level on platforms where .volume is ignored (iOS). Runs inside the gesture.
 noiseVol.addEventListener('change', refreshBakedNoise);
 
-// ---------- UI: book volume + speed ----------
-const bookVol = $('bookVol');
-bookVol.addEventListener('input', () => {
-  S.bookVol = +bookVol.value; persist();
-  $('bookVolVal').textContent = S.bookVol + '%';
-  setP(bookVol, S.bookVol);
-  audio.volume = S.bookVol/100;
-});
+// ---------- UI: speed (no book-volume control: the device volume sets loudness) ----------
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const speedRange = $('speedRange');
 function nearestSpeedIdx(v){ let bi=2, bd=Infinity; SPEEDS.forEach((s,i)=>{ const d=Math.abs(s-v); if(d<bd){bd=d;bi=i;} }); return bi; }
@@ -1617,6 +1713,7 @@ function paintSpeed(){
   speedRange.value = nearestSpeedIdx(S.speed);
   $('speedVal').textContent = SPEEDS[+speedRange.value] + '×';
   setP(speedRange, +speedRange.value / 8 * 100);
+  updateNoiseRow();
 }
 speedRange.addEventListener('input', () => {
   const v = SPEEDS[+speedRange.value];
@@ -1624,6 +1721,7 @@ speedRange.addEventListener('input', () => {
   applyRate();
   $('speedVal').textContent = v + '×';
   setP(speedRange, +speedRange.value / 8 * 100);
+  updateNoiseRow();
 });
 
 // ---------- +/- nudge buttons on the sliders ----------
@@ -1635,12 +1733,8 @@ function stepSlider(el, amt){
 }
 $('noiseM').onclick = () => stepSlider(noiseVol, -5);
 $('noiseP').onclick = () => stepSlider(noiseVol, 5);
-$('bookM').onclick  = () => stepSlider(bookVol, -5);
-$('bookP').onclick  = () => stepSlider(bookVol, 5);
 $('speedM').onclick = () => stepSlider(speedRange, -1);
 $('speedP').onclick = () => stepSlider(speedRange, 1);
-$('seekM').onclick  = () => skip(-5);   // chapter scrub: nudge 5 seconds (crosses chapters)
-$('seekP').onclick  = () => skip(5);
 
 // ---------- Media Session (lock-screen controls) ----------
 function updateSession(state){
@@ -1674,16 +1768,44 @@ if ('mediaSession' in navigator){
 
 // ---------- init ----------
 // ---------- UI: info (i) toggles ----------
-document.querySelectorAll('.info-btn').forEach(btn => {
+document.querySelectorAll('[data-help]').forEach(btn => {
   btn.addEventListener('click', () => {
-    const panel = btn.closest('.cardhead').nextElementSibling;   // the .info panel
-    if (!panel || !panel.classList.contains('info')) return;
+    const panel = $(btn.dataset.help); if (!panel) return;
     const opening = panel.hasAttribute('hidden');
     panel.toggleAttribute('hidden', !opening);
-    btn.classList.toggle('on', opening);
     btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
   });
 });
+
+// ---------- tabs (Listen / Shelf live here; Read + Stats are their own pages) + sheets ----------
+function showTab(name){
+  if (name !== 'shelf') name = 'listen';
+  $('viewListen').hidden = name !== 'listen';
+  $('viewShelf').hidden = name !== 'shelf';
+  $('hdrBrand').hidden = name !== 'listen';
+  $('hdrTitle').hidden = name !== 'shelf';
+  document.querySelectorAll('#tabbar .tab').forEach(t => {
+    const on = t.dataset.tab === name;
+    t.classList.toggle('on', on);
+    if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
+  if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#tabbar .tab[data-tab="listen"], #tabbar .tab[data-tab="shelf"]').forEach(t =>
+  t.addEventListener('click', e => { e.preventDefault(); showTab(t.dataset.tab); }));
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.go)));
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+function closeSheets(){ document.querySelectorAll('.sheet-wrap').forEach(w => w.hidden = true); }
+document.querySelectorAll('.sheet-wrap [data-close]').forEach(el => el.addEventListener('click', () => { el.closest('.sheet-wrap').hidden = true; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+$('noiseRow').onclick = () => { $('noiseSheet').hidden = false; };
+$('npMeta').onclick = () => {
+  if (!active) return;
+  renderList(); $('chaptersCard').hidden = false;
+  const cur = $('trackList').querySelector('.current');
+  if (cur) cur.scrollIntoView({ block: 'center' });
+};
 
 // ---------- reading stats (a permanent history that survives book deletion) ----------
 // One 'stats' store: keys 'b:<bookId>' = per-book lifetime stats, 'd:<YYYY-MM-DD>' = daily seconds.
@@ -1777,17 +1899,15 @@ async function cleanOrphanTracks(){
 
 function initUI(){
   noiseVol.value = S.noiseVol; $('noiseVolVal').textContent = S.noiseVol+'%'; setP(noiseVol, S.noiseVol);
-  bookVol.value = S.bookVol; $('bookVolVal').textContent = S.bookVol+'%'; setP(bookVol, S.bookVol);
-  audio.volume = S.bookVol/100;   // ignored on iOS (see bookVolNote), honored elsewhere
+  audio.volume = 1;   // loudness is the device's volume; the noise slider sets the mix under the book
   audio.preservesPitch = true;   // keep voices natural when sped up
   applyRate();
-  // iOS can't set a media element's volume, so a book-volume slider there is a dead control —
-  // hide it and explain. (The noise level still works because we bake it into the file.)
-  if (IS_IOS){ $('bookVolRow').hidden = true; $('bookVolNote').hidden = false; }
   renderNoiseTypes(); paintSpeed(); setPlayIcon(false);
   $('appVersion').textContent = 'Steady ' + APP_VERSION;
 }
 initUI();
+showTab(location.hash.slice(1) || 'listen');
+updateNowPlaying();
 // Ask the browser to keep our storage persistent (bigger quota, not auto-evicted) —
 // helps large imports fit and protects the library/history from being cleared.
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});

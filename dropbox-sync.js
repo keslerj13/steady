@@ -158,7 +158,7 @@
     const k = await bookKey(); if (!k) return;
     const snap = snapshot();
     pushing = true;
-    try { await upload(pathFor(k), snap, keepalive); lastPushAt = snap.updatedAt; setStatus('Synced ✓'); }
+    try { await upload(pathFor(k), snap, keepalive); lastPushAt = snap.updatedAt; setStatus('Connected · last synced just now'); }
     catch(e){ setStatus('Sync paused (offline?) — will retry'); }
     finally { pushing = false; }
   }
@@ -186,7 +186,9 @@
       const samePlace = r.index === (a.index || 0) && Math.abs((r.time || 0) - (a.time || 0)) < 20;
       if (r.updatedAt > localAt + 10000 && !samePlace){
         offer = r;
-        $('syncMsg').textContent = `Continue from Chapter ${r.index + 1} · ${fmtT(r.time)}? (${r.device}, ${ago(r.updatedAt)})`;
+        const sub = $('syncSub');
+        $('syncMsg').textContent = `Continue from Chapter ${r.index + 1} · ${fmtT(r.time)}?` + (sub ? '' : ` (${r.device}, ${ago(r.updatedAt)})`);
+        if (sub) sub.textContent = `Saved on ${r.device}, ${ago(r.updatedAt)}. This device is at Chapter ${(a.index || 0) + 1} · ${fmtT(a.time)}.`;
         $('syncBanner').hidden = false;
       }
       setStatus('Synced ✓');
@@ -206,7 +208,9 @@
   function setStatus(m){ const el = $('dbxStatus'); if (el) el.textContent = m || ''; }
   function paint(){
     const b = $('dbxBtn'); if (!b) return;
-    b.textContent = tok ? '☁ Dropbox sync on — turn off' : '☁ Connect Dropbox';
+    const t = $('dbxTitle');   // redesigned row: title + status line inside the button
+    if (t){ t.textContent = tok ? 'Dropbox sync is on' : 'Connect Dropbox'; if (!tok) setStatus('Keep your place in sync between devices'); }
+    else b.textContent = tok ? '☁ Dropbox sync on — turn off' : '☁ Connect Dropbox';
   }
   function init(){
     paint();
