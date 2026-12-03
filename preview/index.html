@@ -1,0 +1,1958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#F4EDE0" />
+<link rel="stylesheet" href="steady-tokens.css" />
+<script src="steady-theme.js"></script>
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="icon" type="image/png" href="icon-192.png" />
+<title>Steady — audiobook + white noise</title>
+<style>
+  /* Layout + screen styles for the "Lamplit Library" redesign. Tokens and shared components
+     (.btn .icon-btn .seg .range .bar .card .row .banner .help .toast .tabbar .sheet .grip .orn
+     .eyebrow .cover .cover-ph) come from steady-tokens.css, the design handoff, unmodified. */
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;}
+  body.app{min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--text); font:var(--fs-body)/var(--lh-body) var(--font-body);
+    -webkit-user-select:none; user-select:none;}
+  [hidden]{display:none !important;}
+  .apphdr{position:sticky; top:0; z-index:20; display:flex; align-items:flex-end; justify-content:space-between; gap:8px;
+    padding:calc(var(--safe-top) + 10px) 12px 4px 20px; background:var(--bg); max-width:560px; margin:0 auto;}
+  .brand{display:flex; align-items:center; gap:8px; min-height:var(--tap);}
+  .brand span{font-family:var(--font-display); font-size:20px; letter-spacing:.01em;}
+  .hdr-title{margin:0; font:500 var(--fs-display)/1.1 var(--font-display);}
+  .views{max-width:560px; margin:0 auto; padding:0 0 calc(110px + var(--safe-bottom));}
+  .view{padding:0 16px;}
+  .icon-btn svg{pointer-events:none;}
+
+  /* menu */
+  .menu-overlay{position:fixed; inset:0; z-index:200; background:rgba(30,20,5,.35);}
+  :root[data-theme="dark"] .menu-overlay{background:rgba(0,0,0,.55);}
+  .menu-card{position:absolute; top:calc(12px + var(--safe-top)); right:12px; min-width:240px; background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); padding:8px; box-shadow:var(--shadow-2);}
+  .menu-card h3{margin:6px 8px 10px; font:400 15px var(--font-display); font-variant:small-caps; text-transform:lowercase; letter-spacing:.12em; color:var(--dim);}
+  .menu-theme .lbl{font-size:var(--fs-caption); color:var(--dim); margin:0 6px 6px;}
+  .menu-theme .seg>button{min-height:36px; font-size:13px;}
+  .menu-foot{font-size:var(--fs-caption); color:var(--faint); text-align:center; margin:12px 0 4px;}
+
+  /* banner (Dropbox) */
+  #syncBanner{margin:10px 16px 0;}
+  .banner-top{display:flex; gap:10px; align-items:flex-start;}
+  #syncMsg{font:17px/1.25 var(--font-display);}
+  #syncSub{font-size:13px; color:var(--dim); margin-top:2px;}
+  .banner-actions{display:flex; gap:8px; margin-top:10px;}
+  .banner-actions .btn{flex:1; min-height:40px; font-size:14px;}
+
+  /* ---- Listen ---- */
+  .np-cover{display:flex; justify-content:center; padding:12px 0 0;}
+  .np-cover-box{position:relative; width:156px; height:228px;}
+  #cover, #coverPh{width:156px; height:228px; border-radius:var(--r-cover); box-shadow:var(--shadow-cover); object-fit:cover;}
+  #coverPh{font-size:15px; padding:14px; justify-content:flex-end;}
+  .ph-rule{width:100%; height:1px; background:rgba(255,255,255,.5); margin-bottom:6px; display:block;}
+  .ribbon{position:absolute; top:-4px; right:14px; width:22px; height:44px; background:var(--gilt); clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%); box-shadow:0 2px 4px rgba(60,40,10,.35);}
+  #coverEditBtn{position:absolute; left:-48px; bottom:0; width:40px; height:40px; color:var(--dim);}
+  .np-titles{text-align:center; padding:14px 8px 0;}
+  #npTitle{margin:0; font:500 var(--fs-title)/1.15 var(--font-display); word-break:break-word;}
+  .np-meta{margin-top:4px; font:14px var(--font-body); color:var(--dim); background:none; border:0; padding:4px 8px; cursor:pointer; max-width:100%;}
+  .np-meta i{font-family:var(--font-display);}
+  .np-meta::after{content:" ›"; color:var(--accent); font-weight:700;}
+  .np-bookbar{padding:14px 8px 0;}
+  .np-seek{padding:10px 8px 0;}
+  .np-lbl{display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--dim); margin-bottom:6px; font-variant-numeric:tabular-nums;}
+  .np-lbl>span:first-child{display:flex; align-items:center; gap:6px;}
+  .dot{width:8px; height:8px; display:inline-block; flex:none;}
+  .dot.gilt{background:var(--gilt); border-radius:2px;}
+  .dot.teal{background:var(--accent); border-radius:50%;}
+  #bookBar{height:4px;} #bookFill{width:0%;}
+  .np-seek .np-lbl{margin-bottom:0;}
+  .range{touch-action:none;}
+  .transport{display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 0 0;}
+  .transport.resting{opacity:.45; pointer-events:none;}
+  .skip{position:relative; color:var(--text);}
+  .skip span{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:700; padding-top:1px;}
+  .play-orn{position:relative; width:112px; height:112px; margin:-12px -4px; border-radius:50%; background:transparent; color:var(--on-accent); border:0; display:block; cursor:pointer; padding:0; flex:none;}
+  .play-orn>svg:first-child{display:block; width:112px; height:112px; pointer-events:none; filter:drop-shadow(0 10px 18px rgba(47,138,147,.22));}
+  #playIcon{position:absolute; left:39px; top:39px; pointer-events:none;}
+  .play-orn:active{transform:scale(.97);}
+  .resting-note{text-align:center; font-size:12px; color:var(--dim); padding-top:10px;}
+  .chnav{display:flex; justify-content:center; gap:10px; padding:10px 0 0;}
+  .chnav .btn{min-height:38px; font-size:13px;}
+  .quickrow{width:100%; margin:12px 0 0; display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 14px; background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); color:var(--text); text-align:left; font:inherit; cursor:pointer; box-shadow:var(--shadow-1);}
+  .quickrow:active{background:var(--panel2);}
+  .qr-main{flex:1; min-width:0; display:flex; flex-direction:column;}
+  .qr-title{font-size:15px; font-weight:600;}
+  .qr-sub{font-size:12px; color:var(--dim);}
+  .qr-tune{font-size:12px; color:var(--accent); font-weight:600;}
+  .np-empty{display:flex; flex-direction:column; align-items:center; text-align:center; padding:22px 16px 0; gap:14px;}
+  .np-empty-logo{width:132px; height:132px; border-radius:28px; box-shadow:var(--shadow-2);}
+  .np-empty h2, .shelf-empty h2{margin:6px 0 0; font:500 26px/1.15 var(--font-display);}
+  .np-empty p, .shelf-empty p{margin:0; font-size:15px; color:var(--dim); max-width:300px;}
+  .np-empty .orn{width:100%; margin-top:8px;}
+  .orn{display:flex; align-items:center; gap:10px; color:var(--faint);}
+  .orn::before,.orn::after{content:""; flex:1; height:1px; background:var(--line2);}
+
+  /* ---- Shelf ---- */
+  .shelf-empty{display:flex; flex-direction:column; align-items:center; text-align:center; padding:20px 16px 4px; gap:12px;}
+  .add-row{display:flex; gap:8px; padding:14px 0 0;}
+  .add-row .btn{flex:1;}
+  .add-row.busy .btn{opacity:.5; pointer-events:none;}
+  .adding{margin:10px 0 0; background:var(--teal-dim); border:1px solid var(--teal); border-radius:var(--r-md); padding:12px 14px; display:flex; align-items:center; gap:12px;}
+  .adding-ph{width:48px; height:70px; flex:none; border-radius:3px 6px 6px 3px; background:var(--panel3); border:1px dashed var(--line2); display:flex; align-items:center; justify-content:center; color:var(--dim);}
+  .adding-title{font:17px/1.2 var(--font-display); overflow:hidden; text-overflow:ellipsis;}
+  .adding-bar{display:flex; align-items:center; gap:10px; margin-top:8px;}
+  .adding-bar .bar{flex:1; height:8px; border-radius:4px;}
+  .adding-bar .bar>i{background:var(--accent); width:0%; border-radius:4px; transition:width .3s;}
+  #addPct{font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .adding-note{font-size:12px; color:var(--dim); margin-top:4px;}
+  .booklist{list-style:none; margin:10px 0 0; background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); padding:4px 12px; box-shadow:var(--shadow-1);}
+  .booklist:empty{display:none;}
+  .booklist li{display:flex; align-items:center; gap:10px; min-height:92px; padding:10px 0; border-bottom:1px solid var(--line); cursor:pointer;}
+  .booklist li:last-child{border-bottom:0;}
+  .booklist li.dragging{opacity:.55;}
+  .bdrag{width:28px; height:44px; cursor:grab; color:var(--faint); touch-action:none;}
+  .bcov{width:48px; height:70px; flex:none; border-radius:3px 6px 6px 3px; box-shadow:var(--shadow-cover); object-fit:cover;}
+  div.bcov{font-size:9px; padding:6px;}
+  .bmain{flex:1; min-width:0;}
+  .bstat{display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;}
+  .bstat.now{color:var(--accent);} .bstat.done{color:var(--gilt);}
+  .btitle{font:17px/1.2 var(--font-display); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .bprog{font-size:12px; color:var(--dim); margin-top:2px; font-variant-numeric:tabular-nums;}
+  .bbar{margin-top:6px; height:4px;}
+  .bbar>.bfill{display:block; height:100%; width:0%; background:var(--gilt); border-radius:2px;}
+  .bbtns{display:flex; flex-direction:column;}
+  .bbtns .icon-btn{width:36px; height:36px;}
+  .bdel{color:var(--danger) !important;}
+  .sect-head{display:flex; align-items:center; justify-content:space-between; margin-top:16px;}
+  .help-btn[aria-expanded="true"]{color:var(--gilt);}
+  .help{margin-top:6px; font-size:13px;}
+  .backup-btns{display:flex; gap:8px; margin-top:8px;}
+  .backup-btns .btn{flex:1; min-height:40px; font-size:14px;}
+  .backup-status{font-size:12px; color:var(--dim); margin-top:6px; min-height:0;}
+  .backup-status:empty{display:none;}
+  #dbxBtn{margin-top:8px;}
+  .footnote{text-align:center; font-size:12px; color:var(--dim); padding:12px 24px 0;}
+
+  /* ---- toast ---- */
+  .toast{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(96px + var(--safe-bottom)); z-index:60; max-width:calc(100% - 32px);}
+  .toast .btn{min-height:32px; background:transparent; color:var(--bg); border:1px solid currentColor; padding:0 12px;}
+  :root[data-theme="dark"] .toast .btn{color:var(--accent);}
+
+  /* ---- tab bar ---- */
+  #tabbar{position:fixed; left:0; right:0; bottom:0; z-index:30; padding:6px 8px calc(8px + var(--safe-bottom)); box-shadow:0 -2px 12px rgba(60,40,10,.06);}
+  #tabbar .tab{color:var(--dim);}
+  #tabbar .tab.on{color:var(--accent);}
+
+  /* ---- sheets ---- */
+  .sheet-wrap{position:fixed; inset:0; z-index:100;}
+  .scrim{position:absolute; inset:0; background:rgba(30,20,5,.35);}
+  :root[data-theme="dark"] .scrim{background:rgba(0,0,0,.55);}
+  .sheet-wrap .sheet{position:absolute; left:0; right:0; bottom:0; max-height:86vh; display:flex; flex-direction:column; max-width:560px; margin:0 auto;
+    padding:0 20px calc(20px + var(--safe-bottom)); animation:sheetUp .22s ease-out;}
+  .sheet-wrap .sheet-tall{height:86vh; padding-left:0; padding-right:0;}
+  @keyframes sheetUp{from{transform:translateY(40px); opacity:.4} to{transform:none; opacity:1}}
+  .sheet-head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:10px;}
+  .sheet-tall .sheet-head{padding:10px 20px 0;}
+  .sheet-head h2{margin:0; font:500 22px var(--font-display);}
+  .sheet-sub{font-size:13px; color:var(--dim);}
+  .sheet-body{overflow-y:auto; -webkit-overflow-scrolling:touch;}
+  #noiseType{margin-top:12px;}
+  .chips{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;}
+  .chip{display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 4px 0 14px; border-radius:var(--r-pill); border:1px solid var(--line2); background:var(--panel2); font-size:14px; cursor:pointer; max-width:100%;}
+  .chip.on{background:var(--accent); border-color:var(--accent); color:var(--on-accent);}
+  .chip .cn{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .chip .icon-btn{width:30px; height:30px; color:inherit;}
+  .chip-add{min-height:36px; padding:0 12px; font-size:14px; border:1px dashed var(--line2);}
+  .ctl-row{display:flex; align-items:center; gap:10px; margin-top:14px;}
+  .ctl-row label{font-size:14px; width:70px; color:var(--dim); line-height:1.2; display:flex; flex-direction:column; flex:none;}
+  .ctl-row label small{font-size:11px;}
+  .ctl-row .icon-btn{width:40px; height:40px;}
+  .ctl-row .range{flex:1; height:28px; margin:0;}
+  .ctl-val{width:40px; text-align:right; font-size:14px; font-variant-numeric:tabular-nums; flex:none;}
+  .ctl-ends{display:flex; justify-content:space-between; margin:0 100px 0 130px; font-size:11px; color:var(--dim);}
+  .tracklist{list-style:none; margin:10px 0 0; padding:0 20px calc(10px + var(--safe-bottom)); flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;}
+  .tracklist li{display:flex; align-items:center; gap:12px; min-height:52px; padding:6px 0; border-bottom:1px solid var(--line); color:var(--dim); cursor:pointer;}
+  .tracklist li .n{width:30px; font:15px var(--font-display); text-align:right; font-variant-numeric:tabular-nums; flex:none;}
+  .tracklist li .name{flex:1; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text);}
+  .tracklist li.done .name{color:var(--dim);}
+  .tracklist li .d{font-size:12px; font-variant-numeric:tabular-nums;}
+  .tracklist li .tick{width:16px; color:var(--gilt); flex:none;}
+  .tracklist li.current{min-height:56px; padding:6px 12px; margin:0 -12px; border-radius:var(--r-sm); background:var(--teal-dim); border-bottom-color:transparent;}
+  .tracklist li.current .n, .tracklist li.current .d{color:var(--accent);}
+  .tracklist li.current .name{font-weight:600;}
+  .cover-grid{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; padding:14px 0 6px;}
+  .cover-grid img{width:76px; height:76px; object-fit:cover; border-radius:var(--r-cover); border:2px solid transparent; box-shadow:var(--shadow-1); cursor:pointer;}
+  .cover-grid img.sel{border-color:var(--accent);}
+  .cover-grid .none{color:var(--dim); font-size:13px; padding:8px;}
+</style>
+</head>
+<body class="app">
+<header class="apphdr">
+  <div class="brand" id="hdrBrand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--gilt)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z"/></svg><span>Steady</span></div>
+  <h1 class="hdr-title" id="hdrTitle" hidden>Shelf</h1>
+  <button id="menuBtn" class="icon-btn quiet" type="button" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</header>
+<div id="menuOverlay" class="menu-overlay" hidden>
+  <nav class="menu-card">
+    <h3>Steady</h3>
+    <div class="menu-theme">
+      <div class="lbl">Appearance</div>
+      <div class="seg" id="themeSeg"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Parchment</button><button type="button" data-t="dark">Midnight</button></div>
+    </div>
+    <div class="menu-foot" id="appVersion"></div>
+  </nav>
+</div>
+
+<main class="views">
+  <!-- Dropbox: another device got further -->
+  <div id="syncBanner" class="banner" role="dialog" aria-labelledby="syncMsg" hidden>
+    <div class="banner-top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 8.5a3.5 3.5 0 0 1 0 7"/><path d="M9 14l2 2 4-4"/></svg><div style="flex:1;min-width:0"><div id="syncMsg"></div><div id="syncSub"></div></div></div>
+    <div class="banner-actions"><button id="syncJump" class="btn btn-primary btn-sm" type="button">Jump there</button><button id="syncDismiss" class="btn btn-secondary btn-sm" type="button">Stay here</button></div>
+  </div>
+
+  <!-- ============ LISTEN ============ -->
+  <section id="viewListen" class="view" aria-label="Now playing">
+    <div id="npEmpty" class="np-empty" hidden>
+      <img src="icon-512.png" alt="" class="np-empty-logo">
+      <h2>Nothing on the lectern yet</h2>
+      <p>Add an audiobook to your shelf and it will wait for you here, exactly where you left off.</p>
+      <button class="btn btn-primary" type="button" data-go="shelf"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a book</button>
+      <div class="orn" style="margin:22px 24px 0"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M5 0l5 5-5 5-5-5z"/></svg></div>
+    </div>
+    <div id="npBook">
+      <div class="np-cover">
+        <div class="np-cover-box">
+          <img id="cover" class="cover" alt="" hidden>
+          <div id="coverPh" class="cover-ph"><span class="ph-rule"></span><span id="coverPhTitle"></span></div>
+          <div class="ribbon" aria-hidden="true"></div>
+          <button id="coverEditBtn" class="icon-btn quiet" type="button" aria-label="Change cover"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
+        </div>
+      </div>
+      <div class="np-titles">
+        <h1 id="npTitle">No book loaded</h1>
+        <button id="npMeta" class="np-meta" type="button" aria-label="Show chapters"></button>
+      </div>
+      <div class="np-bookbar" id="bookBarWrap">
+        <div class="np-lbl"><span><i class="dot gilt"></i>Whole book · <span id="bookPct">0%</span></span><span><span id="bookCur">0m</span> · <span id="bookTot"></span></span></div>
+        <div id="bookBar" class="bar"><i id="bookFill"></i></div>
+      </div>
+      <div class="np-seek">
+        <label for="seek" class="np-lbl"><span><i class="dot teal"></i>This chapter</span><span><span id="tCur">0:00</span> / <span id="tDur">0:00</span></span></label>
+        <input id="seek" class="range" type="range" min="0" max="1000" value="0" aria-label="Chapter position">
+      </div>
+    </div>
+    <div class="transport" id="transport">
+      <button id="back60" class="icon-btn quiet skip" type="button" aria-label="Back 60 seconds" style="width:52px;height:52px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8 8 0 1 1 4 12.5"/><path d="M4.5 4.5v5h5"/></svg><span aria-hidden="true" style="font-size:11px">60</span></button>
+      <button id="back15" class="icon-btn skip" type="button" aria-label="Back 15 seconds" style="width:60px;height:60px"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8 8 0 1 1 4 12.5"/><path d="M4.5 4.5v5h5"/></svg><span aria-hidden="true" style="font-size:12px">15</span></button>
+      <button id="playBtn" class="play-orn" type="button" aria-label="Play"><svg aria-hidden="true" width="112" height="112" viewBox="-56 -56 112 112" style="display: block; width: 112px; height: 112px; pointer-events: none; filter: drop-shadow(0 10px 18px rgba(47,138,147,.22))"><path d="M0.0 -45.0 A6.0 6.0 0 0 1 11.6 -43.5 A6.0 6.0 0 0 1 22.5 -39.0 A6.0 6.0 0 0 1 31.8 -31.8 A6.0 6.0 0 0 1 39.0 -22.5 A6.0 6.0 0 0 1 43.5 -11.6 A6.0 6.0 0 0 1 45.0 0.0 A6.0 6.0 0 0 1 43.5 11.6 A6.0 6.0 0 0 1 39.0 22.5 A6.0 6.0 0 0 1 31.8 31.8 A6.0 6.0 0 0 1 22.5 39.0 A6.0 6.0 0 0 1 11.6 43.5 A6.0 6.0 0 0 1 0.0 45.0 A6.0 6.0 0 0 1 -11.6 43.5 A6.0 6.0 0 0 1 -22.5 39.0 A6.0 6.0 0 0 1 -31.8 31.8 A6.0 6.0 0 0 1 -39.0 22.5 A6.0 6.0 0 0 1 -43.5 11.6 A6.0 6.0 0 0 1 -45.0 0.0 A6.0 6.0 0 0 1 -43.5 -11.6 A6.0 6.0 0 0 1 -39.0 -22.5 A6.0 6.0 0 0 1 -31.8 -31.8 A6.0 6.0 0 0 1 -22.5 -39.0 A6.0 6.0 0 0 1 -11.6 -43.5 A6.0 6.0 0 0 1 0.0 -45.0 Z" fill="var(--panel)" stroke="var(--gilt)" stroke-width="1.2" stroke-linejoin="round"/><circle r="53.6" fill="none" stroke="var(--gilt)" stroke-width="2" stroke-dasharray="0.1 5.6" stroke-linecap="round"/><circle r="41.5" fill="none" stroke="var(--gilt)" stroke-width="1" stroke-dasharray="1.2 2.6"/><circle r="44" fill="var(--accent)"/></svg><svg id="playIcon" width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+      <button id="fwd15" class="icon-btn skip" type="button" aria-label="Forward 15 seconds" style="width:60px;height:60px"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 9.5A8 8 0 1 0 20 12.5"/><path d="M19.5 4.5v5h-5"/></svg><span aria-hidden="true" style="font-size:12px">15</span></button>
+      <button id="fwd60" class="icon-btn quiet skip" type="button" aria-label="Forward 60 seconds" style="width:52px;height:52px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 9.5A8 8 0 1 0 20 12.5"/><path d="M19.5 4.5v5h-5"/></svg><span aria-hidden="true" style="font-size:11px">60</span></button>
+    </div>
+    <div class="resting-note" id="restingNote" hidden>Controls wake up when a book is open</div>
+    <div class="chnav" id="chNav">
+      <button id="prevBtn" class="btn btn-secondary btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM18 5l-9 7 9 7z"/></svg>Prev chapter</button>
+      <button id="nextBtn" class="btn btn-secondary btn-sm" type="button">Next chapter<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM6 5l9 7-9 7z"/></svg></button>
+    </div>
+    <button id="noiseRow" class="quickrow" type="button" aria-label="Noise and playback settings">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2l2-5 3 10 3-8 2 5 2-2h4"/></svg>
+      <span class="qr-main"><span id="nrTitle" class="qr-title">Brown noise · 35%</span><span id="nrSub" class="qr-sub">Plays with the book</span></span>
+      <span class="qr-tune">Tune</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </section>
+
+  <!-- ============ SHELF ============ -->
+  <section id="viewShelf" class="view" aria-label="Shelf" hidden>
+    <div id="shelfEmpty" class="shelf-empty" hidden>
+      <svg width="220" height="120" viewBox="0 0 220 120" fill="none" aria-hidden="true"><path d="M12 96h196" stroke="var(--line2)" stroke-width="4" stroke-linecap="round"/><path d="M24 100v10M196 100v10" stroke="var(--line2)" stroke-width="3" stroke-linecap="round"/><rect x="40" y="40" width="22" height="56" rx="3" stroke="var(--line2)" stroke-width="2" stroke-dasharray="4 4"/><rect x="68" y="30" width="18" height="66" rx="3" stroke="var(--line2)" stroke-width="2" stroke-dasharray="4 4"/><rect x="92" y="48" width="26" height="48" rx="3" stroke="var(--line2)" stroke-width="2" stroke-dasharray="4 4"/><path d="M150 24l2.2 5.6 5.8.6-4.4 3.9 1.3 5.9-4.9-3.1-4.9 3.1 1.3-5.9-4.4-3.9 5.8-.6z" fill="var(--gilt)"/><circle cx="176" cy="52" r="2" fill="var(--gilt)"/><circle cx="132" cy="18" r="1.5" fill="var(--gilt)"/></svg>
+      <h2>Your shelf is bare</h2>
+      <p>Add a folder of chapter files, or on iPhone pick the files or a .zip. Every book you add remembers where you left off.</p>
+    </div>
+    <div class="add-row" id="addRow">
+      <label class="btn btn-primary" for="folderPick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Add a book</label>
+      <input id="folderPick" type="file" webkitdirectory directory multiple hidden>
+      <label class="btn btn-secondary" for="filePick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Files or .zip</label>
+      <input id="filePick" type="file" accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.wav,.flac,.opus,.zip,application/zip" multiple hidden>
+    </div>
+    <div id="addStatus" class="adding" role="status" aria-live="polite" hidden>
+      <div class="adding-ph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div>
+      <div style="flex:1;min-width:0">
+        <div class="adding-title" id="addTitle"></div>
+        <div class="adding-bar"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Loading"><i id="addFill"></i></div><span id="addPct"></span></div>
+        <div class="adding-note" id="addNote"></div>
+      </div>
+      <button id="clearBtn" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+    </div>
+    <ul id="bookList" class="booklist"></ul>
+
+    <div class="sect-head"><span class="eyebrow">backup &amp; sync</span><button class="icon-btn quiet help-btn" type="button" data-help="helpBackup" aria-label="About backup and sync" aria-expanded="false" style="width:32px;height:32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg></button></div>
+    <div class="help" id="helpBackup" hidden><span>Moving to a new phone? <b>Export backup</b> saves every book and your place in each to one file; <b>Import backup</b> on the new device restores it. <b>Dropbox</b> keeps your place in sync between devices (each person uses their own Dropbox) and never uploads the books themselves. On iPhone, which can’t pick folders: in Files, long-press the book’s folder → Compress, then add the .zip.</span></div>
+    <div class="backup-btns">
+      <button id="exportBtn" class="btn btn-secondary btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Export backup</button>
+      <label class="btn btn-secondary btn-sm" for="importFile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Import backup</label>
+      <input id="importFile" type="file" accept=".steadybak,application/octet-stream" hidden>
+    </div>
+    <div id="backupStatus" class="backup-status"></div>
+    <button id="dbxBtn" class="quickrow" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 8.5a3.5 3.5 0 0 1 0 7"/><path d="M12 12v8M9 17l3 3 3-3"/></svg>
+      <span class="qr-main"><span id="dbxTitle" class="qr-title">Dropbox sync</span><span id="dbxStatus" class="qr-sub">Keep your place in sync between devices</span></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+    <div id="savedPill" class="footnote">Books stay on this device. Only your place in each book syncs.</div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastMsg"></span><button id="toastUndo" class="btn btn-sm" type="button">Undo</button></div>
+
+<nav class="tabbar" id="tabbar" aria-label="Steady sections">
+  <a class="tab" href="index.html#listen" data-tab="listen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/></svg><span>Listen</span></a>
+  <a class="tab" href="index.html#shelf" data-tab="shelf"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="4" height="16" rx="1"/><rect x="9" y="4" width="4" height="16" rx="1"/><path d="M15.5 5.2l4.2-1 3.6 15-4.2 1z"/></svg><span>Shelf</span></a>
+  <a class="tab" href="reader.html" data-tab="read"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-1.6-1.4-4-2-8-1.5v13c4-.5 6.4.1 8 1.5 1.6-1.4 4-2 8-1.5v-13c-4-.5-6.4.1-8 1.5z"/><path d="M12 6.5v13"/></svg><span>Read</span></a>
+  <a class="tab" href="dashboard.html" data-tab="stats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5" y="11" width="3.5" height="7" rx="1"/><rect x="10.25" y="6" width="3.5" height="12" rx="1"/><rect x="15.5" y="9" width="3.5" height="9" rx="1"/></svg><span>Stats</span></a>
+</nav>
+
+<!-- ============ SHEETS ============ -->
+<div id="noiseSheet" class="sheet-wrap" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet" aria-label="Noise and playback">
+    <div class="grip"></div>
+    <div class="sheet-head"><h2>Noise &amp; playback</h2><button class="icon-btn quiet" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sheet-body">
+      <div class="sect-head"><span class="eyebrow">background noise</span><button class="icon-btn quiet help-btn" type="button" data-help="helpNoise" aria-label="About background noise" aria-expanded="false" style="width:32px;height:32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg></button></div>
+      <div class="help" id="helpNoise" hidden><span>A steady hush under the narration keeps Bluetooth headphones from dozing off in quiet passages. Play and pause control both together; your phone’s volume buttons set how loud the whole thing is. Add your own sound (rain, a fan…) with <b>Add a sound</b>.</span></div>
+      <div id="noiseType" class="seg" role="radiogroup" aria-label="Noise type"></div>
+      <div class="chips" id="noiseChips">
+        <label class="btn btn-ghost btn-sm chip-add" for="noiseFile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a sound</label>
+        <input id="noiseFile" type="file" accept="audio/*" multiple hidden>
+      </div>
+      <div class="ctl-row">
+        <label for="noiseVol">Level<small>under the book</small></label>
+        <button id="noiseM" class="icon-btn" type="button" aria-label="Quieter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <input id="noiseVol" class="range" type="range" min="0" max="100" value="35" aria-label="Noise level">
+        <button id="noiseP" class="icon-btn" type="button" aria-label="Louder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <span id="noiseVolVal" class="ctl-val">35%</span>
+      </div>
+      <div class="orn" style="margin:18px 0 0"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M5 0l5 5-5 5-5-5z"/></svg></div>
+      <div class="sect-head"><span class="eyebrow">audiobook</span><button class="icon-btn quiet help-btn" type="button" data-help="helpBook" aria-label="About audiobook settings" aria-expanded="false" style="width:32px;height:32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg></button></div>
+      <div class="help" id="helpBook" hidden><span>Speed snaps to set steps from 0.5× to 3×; voices keep their natural pitch. Resuming after more than a few seconds rewinds 15 s so you catch the lead-in, and connecting or disconnecting headphones does the same.</span></div>
+      <div class="ctl-row">
+        <label for="speedRange">Speed</label>
+        <button id="speedM" class="icon-btn" type="button" aria-label="Slower"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <input id="speedRange" class="range" type="range" min="0" max="8" step="1" value="2" aria-label="Playback speed">
+        <button id="speedP" class="icon-btn" type="button" aria-label="Faster"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <span id="speedVal" class="ctl-val">1×</span>
+      </div>
+      <div class="ctl-ends" aria-hidden="true"><span>0.5×</span><span>3×</span></div>
+    </div>
+  </section>
+</div>
+
+<div id="chaptersCard" class="sheet-wrap" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet sheet-tall" aria-label="Chapters">
+    <div class="grip"></div>
+    <div class="sheet-head"><div><h2>Chapters</h2><div id="chSub" class="sheet-sub"></div></div><button class="icon-btn quiet" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <ol id="trackList" class="tracklist"></ol>
+  </section>
+</div>
+
+<div id="coverPanel" class="sheet-wrap" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet" aria-label="Choose a cover">
+    <div class="grip"></div>
+    <div class="sheet-head"><h2>Cover</h2><button class="icon-btn quiet" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sheet-body">
+      <div class="cover-grid" id="coverGrid"></div>
+      <div class="backup-btns" style="justify-content:center">
+        <label class="btn btn-secondary btn-sm" for="coverFile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Upload image</label>
+        <input id="coverFile" type="file" accept="image/*" hidden>
+        <button class="btn btn-primary btn-sm" id="coverDone" type="button">Done</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<audio id="audio" preload="auto"></audio>
+<audio id="noiseAudio" preload="auto" loop></audio>
+
+<script>
+(() => {
+"use strict";
+
+// ---------- tiny helpers ----------
+const $ = id => document.getElementById(id);
+const fmt = s => {
+  if (!isFinite(s) || s < 0) s = 0;
+  s = Math.floor(s);
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  return h ? `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`
+           : `${m}:${String(sec).padStart(2,'0')}`;
+};
+const naturalSort = (a,b) => a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'});
+// set the coloured fill portion of a range slider (0–100)
+const setP = (el, pct) => { const v = Math.max(0, Math.min(100, pct)).toFixed(1) + '%'; el.style.setProperty('--p', v); el.style.setProperty('--pct', v); };
+const fmtHM = sec => { sec = Math.max(0, Math.round(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h}h ${String(m).padStart(2,'0')}m` : `${m}m`; };
+const escH = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SPINES = ['--spine-oxblood','--spine-blue','--spine-sage','--spine-caramel','--spine-rose','--spine-mint'];
+const spineOf = t => { let h = 0; for (const c of (t || 'x')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `var(${SPINES[h % SPINES.length]})`; };
+
+// ---------- settings (localStorage) ----------
+const LS = 'steady.state.v2';
+// Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
+// at the bottom of the page reflects what's actually live.
+const APP_VERSION = 'v44';
+const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
+let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
+let saveTimer = null;
+function persist(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => localStorage.setItem(LS, JSON.stringify(S)), 250);
+}
+
+// ---------- IndexedDB: 'meta' (small per-book info + cover) and 'tracks' (audio blobs) ----------
+// Kept in separate stores so the library list reads only the small records — it
+// never has to load every book's audio just to draw the list.
+const DB_NAME = 'steady-db';
+// ONE shared connection. This used to open a brand-new connection on every read/write and
+// never close it — a 100-chapter import piled up 100+ open connections, which is what made
+// long books stall partway through (short books squeaked by).
+let dbPromise = null;
+function idb(){
+  if (!dbPromise) dbPromise = idbOpen().then(db => {
+    db.onversionchange = () => { db.close(); dbPromise = null; };
+    db.onclose = () => { dbPromise = null; };
+    return db;
+  }, e => { dbPromise = null; throw e; });
+  return dbPromise;
+}
+function idbOpen(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 5);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains('meta'))   db.createObjectStore('meta');
+      if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks');
+      if (!db.objectStoreNames.contains('noise'))  db.createObjectStore('noise');
+      if (!db.objectStoreNames.contains('covers')) db.createObjectStore('covers'); // candidate cover images per book
+      if (!db.objectStoreNames.contains('stats'))  db.createObjectStore('stats');  // reading history — persists after a book is deleted
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+// Run one IndexedDB transaction, self-healing. iOS silently kills a page's database connection
+// while the app is in the background; after that, requests on the old connection either throw,
+// error, or simply NEVER answer. So: every operation has a time limit, and any failure drops the
+// cached connection and retries once on a fresh one. (v37 cached the connection without this —
+// on iPhone every later save silently failed, so the saved place froze at an old chapter.)
+// body(store) queues the requests and returns a function that yields the result on completion.
+function resetDb(){ const p = dbPromise; dbPromise = null; if (p) p.then(db => { try { db.close(); } catch(e){} }, () => {}); }
+function dbOp(storeName, mode, body, ms){
+  ms = ms || 20000;
+  const attempt = () => idb().then(db => new Promise((res, rej) => {
+    let t, get;
+    const timer = setTimeout(() => rej(new Error('storage didn’t respond')), ms);
+    const fail = e => { clearTimeout(timer); rej(e); };
+    try { t = db.transaction(storeName, mode); get = body(t.objectStore(storeName)); } catch(e){ fail(e); return; }
+    t.oncomplete = () => { clearTimeout(timer); try { res(get ? get() : undefined); } catch(e){ rej(e); } };
+    t.onerror = () => fail(t.error || new Error('database operation failed'));
+    t.onabort = () => fail(t.error || new Error('database write aborted — this device is likely out of storage space'));
+  }));
+  return attempt().catch(e => {
+    if (e && e.name === 'QuotaExceededError') throw e;   // a real "disk full", not a dead connection
+    resetDb();
+    return attempt().catch(e2 => { resetDb(); throw e2; });
+  });
+}
+// Coming back to the foreground: start from a fresh connection rather than trust the old one.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resetDb(); });
+window.addEventListener('pageshow', e => { if (e.persisted) resetDb(); });
+function idbPut(store, key, val, ms){ return dbOp(store, 'readwrite', s => { s.put(val, key); }, ms); }
+function idbGet(store, key){ return dbOp(store, 'readonly', s => { const rq = s.get(key); return () => rq.result; }); }
+function idbDel(store, key){ return dbOp(store, 'readwrite', s => { s.delete(key); }); }
+function idbAll(store){ return dbOp(store, 'readonly', s => { const rq = s.getAll(); return () => rq.result || []; }); }
+function idbKeys(store){ return dbOp(store, 'readonly', s => { const rq = s.getAllKeys(); return () => rq.result || []; }); }
+function idbEntries(store){ return dbOp(store, 'readonly', s => { const vq = s.getAll(), kq = s.getAllKeys(); return () => (kq.result || []).map((k, i) => ({ key: k, value: vq.result[i] })); }, 300000); }   // whole-store read (backup export) can be big
+// all values whose key starts with `prefix` (used for the stats store: 'b:' books, 'd:' days)
+function idbRange(store, prefix){ return dbOp(store, 'readonly', s => { const rq = s.getAll(IDBKeyRange.bound(prefix, prefix + '￿')); return () => rq.result || []; }); }
+
+// ---------- audio: book element + noise element ----------
+const audio = $('audio');
+// The background noise plays as its OWN looping <audio> element — NOT Web Audio.
+// Two reasons this matters on iOS: (1) a media element keeps playing with the screen
+// locked, so the noise survives backgrounding; (2) there's no AudioContext to get
+// "interrupted" on lock and poison the shared audio session — which was what left the
+// BOOK advancing silently after a lock-screen pause/play. One play/pause drives both
+// elements; pausing stops the noise too so the speaker/headphones can sleep.
+const noiseAudio = $('noiseAudio');
+noiseAudio.loop = true;
+
+// Level model. 100% sits near audiobook loudness (books run ~0.1 RMS) rather than
+// full-scale, and each colour gets a small perceptual trim — white hiss reads louder
+// than brown rumble at equal RMS.
+const NOISE_MAX_RMS = 0.12;
+const NOISE_TRIM = { white: 0.7, pink: 0.85, brown: 1.0 };
+// Desired OUTPUT loudness (RMS) for the current selection.
+function noiseTargetRms(){
+  if (S.noiseType === 'off') return 0;
+  return NOISE_MAX_RMS * (S.noiseVol/100) * (NOISE_TRIM[S.noiseType] || 1);
+}
+
+// ---- generated noise -> a seamless looping WAV the element can play ----
+const NOISE_SR = 44100;               // sample rate of generated noise files
+const NOISE_SECS = 20;                // loop length; long enough that seams are rare
+const NOISE_FILE_RMS = 0.20;          // baked file level when .volume does the attenuation
+
+// iOS/iPadOS silently ignore HTMLMediaElement.volume — you can set it and read the value
+// back (so a feature-test wrongly "passes"), but it never changes the actual output. So we
+// detect the platform directly. Where .volume works (Android/desktop) we bake the file at a
+// fixed level and scale with .volume; on iOS we BAKE THE CHOSEN LEVEL straight into the
+// generated file and regenerate it when the slider moves. Either way the slider does something.
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.platform) ||
+  (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);   // iPadOS reports as "MacIntel"
+const VOLUME_SETTABLE = !IS_IOS;
+
+// Build NOISE_SECS of the requested colour at a target RMS, then crossfade the tail into
+// the head so the loop point is continuous — no click and, crucially, no gap of silence
+// (silence would let the Bluetooth speaker sleep, the very glitch we're preventing).
+function makeNoiseSamples(type, targetRms){
+  const len = NOISE_SECS * NOISE_SR;
+  const xf = Math.floor(NOISE_SR * 0.05);   // 50ms crossfade seam
+  const total = len + xf;
+  const d = new Float32Array(total);
+  if (type === 'white'){
+    for (let i=0;i<total;i++) d[i] = Math.random()*2-1;
+  } else if (type === 'pink'){
+    let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for (let i=0;i<total;i++){
+      const w = Math.random()*2-1;
+      b0=0.99886*b0+w*0.0555179; b1=0.99332*b1+w*0.0750759;
+      b2=0.96900*b2+w*0.1538520; b3=0.86650*b3+w*0.3104856;
+      b4=0.55000*b4+w*0.5329522; b5=-0.7616*b5-w*0.0168980;
+      d[i]=(b0+b1+b2+b3+b4+b5+b6+w*0.5362)*0.11; b6=w*0.115926;
+    }
+  } else { // brown
+    let last=0;
+    for (let i=0;i<total;i++){
+      const w=Math.random()*2-1;
+      last=(last+0.02*w)/1.02; d[i]=last*3.5;
+    }
+  }
+  // seamless loop: blend the extra tail (d[len..len+xf)) into the head (d[0..xf))
+  const out = new Float32Array(len);
+  out.set(d.subarray(0, len));
+  for (let i=0;i<xf;i++){ const w=i/xf; out[i] = d[i]*w + d[len+i]*(1-w); }
+  // normalize the whole loop to the requested RMS
+  let sumsq = 0; for (let i=0;i<len;i++) sumsq += out[i]*out[i];
+  const norm = (targetRms || NOISE_FILE_RMS) / (Math.sqrt(sumsq/len) || 1);
+  for (let i=0;i<len;i++) out[i] *= norm;
+  return out;
+}
+function encodeWav(samples){          // 16-bit PCM mono WAV at NOISE_SR
+  const n = samples.length, buf = new ArrayBuffer(44 + n*2), v = new DataView(buf);
+  const wr = (o,s) => { for (let i=0;i<s.length;i++) v.setUint8(o+i, s.charCodeAt(i)); };
+  wr(0,'RIFF'); v.setUint32(4, 36 + n*2, true); wr(8,'WAVE');
+  wr(12,'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, NOISE_SR, true); v.setUint32(28, NOISE_SR*2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wr(36,'data'); v.setUint32(40, n*2, true);
+  let o = 44;
+  for (let i=0;i<n;i++){ const s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(o, s*32767, true); o += 2; }
+  return new Blob([buf], { type:'audio/wav' });
+}
+// The RMS the noise FILE itself should carry: on iOS that's the actual target (the file
+// is the only way to set the level); elsewhere it's the fixed level and .volume trims it.
+function bakedRms(){ return VOLUME_SETTABLE ? NOISE_FILE_RMS : Math.max(0.0005, noiseTargetRms()); }
+const genNoiseUrls = new Map();       // key -> object URL of a generated WAV
+function makeNoiseUrl(type){
+  // when baking, cache per colour+level so identical files aren't regenerated
+  const key = VOLUME_SETTABLE ? type : (type + ':' + Math.round(noiseTargetRms()*1000));
+  if (!genNoiseUrls.has(key)) genNoiseUrls.set(key, URL.createObjectURL(encodeWav(makeNoiseSamples(type, bakedRms()))));
+  return genNoiseUrls.get(key);
+}
+
+// ---- custom noise files: object URLs + measured loudness ----
+const customUrls = new Map();         // id -> object URL of the raw stored blob (.volume path)
+const customRms  = new Map();         // id -> measured RMS
+const customBaked = new Map();        // 'id:level' -> object URL of the level-baked WAV (iOS path)
+function customUrl(id, blob){
+  if (!customUrls.has(id)) customUrls.set(id, URL.createObjectURL(blob));
+  return customUrls.get(id);
+}
+// Decode a custom file with an OfflineAudioContext (renders to a buffer, never touches the
+// hardware audio session, so it can't poison background playback) to measure its loudness.
+async function decodeCustom(blob){
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  return new OAC(1, 1, 44100).decodeAudioData(await blob.arrayBuffer());
+}
+async function measureCustomRms(id, blob){
+  if (customRms.has(id)) return customRms.get(id);
+  let rms = NOISE_FILE_RMS;
+  try {
+    const b = await decodeCustom(blob);
+    const ch = b.getChannelData(0);
+    let s = 0; for (let i=0;i<ch.length;i++) s += ch[i]*ch[i];
+    rms = Math.sqrt(s/ch.length) || NOISE_FILE_RMS;
+  } catch(e){}
+  customRms.set(id, rms);
+  return rms;
+}
+// iOS custom-noise level: decode, scale to the target RMS, re-encode to a WAV. (The only
+// way to change a custom file's level where .volume is ignored.) Cached per level.
+async function customBakedUrl(id, blob, targetRms){
+  const key = id + ':' + Math.round(targetRms*1000);
+  if (customBaked.has(key)) return customBaked.get(key);
+  const dec = await decodeCustom(blob);
+  const n = dec.length, L = dec.getChannelData(0), R = dec.numberOfChannels>1 ? dec.getChannelData(1) : null;
+  const mono = new Float32Array(n);
+  let s = 0; for (let i=0;i<n;i++){ const x = R ? (L[i]+R[i])*0.5 : L[i]; mono[i]=x; s += x*x; }
+  const gain = targetRms / (Math.sqrt(s/n) || targetRms);
+  for (let i=0;i<n;i++) mono[i] *= gain;
+  const url = URL.createObjectURL(encodeWav(mono));
+  customBaked.set(key, url);
+  return url;
+}
+
+// RMS of whatever file is currently loaded into the noise element (so .volume math holds).
+let currentNoiseFileRms = NOISE_FILE_RMS;
+// Set the element volume without side effects. On iOS this is a no-op (stays 1) and the
+// file itself carries the level; elsewhere it attenuates to hit the target.
+function setNoiseElementVolume(){
+  if (!VOLUME_SETTABLE){ noiseAudio.volume = 1; return; }
+  const v = (S.noiseType === 'off') ? 0 : noiseTargetRms() / (currentNoiseFileRms || NOISE_FILE_RMS);
+  noiseAudio.volume = Math.max(0, Math.min(1, v));
+}
+// Called continuously as the level slider moves. Where .volume works this attenuates
+// instantly; where it's ignored (iOS) nothing changes until the slider is RELEASED — see
+// refreshBakedNoise(), which regenerates the file at the new level from inside the release
+// (or +/- tap) gesture. iOS won't let a media element restart outside a user gesture, so a
+// debounced timer can't do this — it must ride the gesture.
+function applyNoiseVol(){ setNoiseElementVolume(); }
+function refreshBakedNoise(){
+  if (VOLUME_SETTABLE || S.noiseType === 'off' || !isPlaying || noiseAudio.paused) return;
+  startNoise(S.noiseType);   // re-bake at the new level and swap
+}
+
+// Start (or switch) the noise element. Always called from inside a user gesture
+// (play button / lock-screen action / noise-type tap) so iOS permits the playback.
+async function startNoise(type){
+  type = type || S.noiseType;
+  if (type === 'off'){ stopNoise(); return; }
+  let url;
+  if (type[0] === 'c'){                 // custom 'c:<id>'
+    const id = type.slice(2);
+    const rec = await idbGet('noise', id);
+    if (!rec) return;                   // file missing
+    currentNoiseFileRms = await measureCustomRms(id, rec.blob);
+    url = VOLUME_SETTABLE ? customUrl(id, rec.blob)
+                          : await customBakedUrl(id, rec.blob, Math.max(0.0005, noiseTargetRms()));
+  } else {
+    currentNoiseFileRms = bakedRms();
+    url = makeNoiseUrl(type);
+  }
+  if (S.noiseType !== type) return;      // user switched while we were awaiting
+  const cur = noiseAudio.currentSrc || noiseAudio.src;
+  if (cur !== url) noiseAudio.src = url;
+  setNoiseElementVolume();
+  if (cur === url && !noiseAudio.paused) return;   // already playing the right thing
+  try { const p = noiseAudio.play(); if (p && p.catch) p.catch(()=>{}); } catch(e){}
+  // Re-assert the book as the lock-screen "now playing" item, in case starting a second
+  // element made iOS briefly consider the noise the active media.
+  updateSession(isPlaying ? 'playing' : 'paused');
+}
+function stopNoise(){ try { noiseAudio.pause(); } catch(e){} }
+
+// ---------- library / current book ----------
+let tracks = [];   // active book's tracks: {name, path, blob, url}
+let active = null; // active book meta: {id, title, count, index, time, cover, addedAt}
+function revokeUrls(){ tracks.forEach(t => t.url && URL.revokeObjectURL(t.url)); }
+
+let coverUrl = null;
+function setCover(blob){
+  if (coverUrl){ URL.revokeObjectURL(coverUrl); coverUrl = null; }
+  const img = $('cover');
+  if (blob){
+    coverUrl = URL.createObjectURL(blob);
+    img.src = coverUrl; img.hidden = false;
+  } else {
+    img.removeAttribute('src'); img.hidden = true;
+  }
+  $('coverPh').hidden = !!blob;
+  $('coverPh').style.background = spineOf(active && active.title);
+  $('coverPhTitle').textContent = active ? active.title : '';
+  $('coverEditBtn').hidden = !active;   // offer "change cover" whenever a book is open
+  updateSession(isPlaying ? 'playing' : 'paused');   // refresh lock-screen artwork
+}
+
+const AUDIO_RE = /\.(mp3|m4a|m4b|aac|ogg|oga|wav|flac|opus|mp4|webm)$/i;
+const pathOf = f => f.webkitRelativePath || f.relativePath || f.name;
+const isAudio = f => AUDIO_RE.test(f.name) || (f.type && f.type.startsWith('audio/'));
+
+// Compare two paths folder-by-folder (each segment sorted naturally), so e.g.
+// "Disc 2/01.mp3" always sorts after every file in "Disc 1/", and "track2"
+// sorts before "track10". More robust than comparing the whole path string.
+function comparePaths(a, b){
+  const A = a.split('/'), B = b.split('/');
+  const n = Math.min(A.length, B.length);
+  for (let i=0;i<n;i++){
+    const c = naturalSort(A[i], B[i]);
+    if (c) return c;
+  }
+  return A.length - B.length;
+}
+
+const IMAGE_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+const isImage = f => IMAGE_RE.test(f.name) || (f.type && f.type.startsWith('image/'));
+// Prefer images that look like cover art; among those, the shallowest/topmost path.
+function pickCover(all){
+  const imgs = all.filter(f => IMAGE_RE.test(f.name) || (f.type && f.type.startsWith('image/')));
+  if (!imgs.length) return null;
+  const score = f => /(^|\/|[_\- ])(cover|folder|front|album|art|jacket)/i.test(pathOf(f)) ? 0 : 1;
+  imgs.sort((a,b) => (score(a)-score(b)) || comparePaths(pathOf(a), pathOf(b)));
+  return imgs[0];
+}
+
+const genId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+function bookTitle(arr){
+  const tops = arr.map(f => { const seg = pathOf(f).split('/'); return seg.length>1 ? seg[0] : null; });
+  if (tops[0] && tops.every(t => t === tops[0])) return tops[0];     // common folder name
+  return arr.length>1 ? 'Untitled book' : arr[0].name.replace(/\.[^.]+$/,'');
+}
+
+// Tracks are stored ONE record per chapter (key `bookId#0000`), so each read/write is
+// small — much friendlier to mobile browsers (less memory, more reliable) and it lets
+// import show real progress. Older books stored all chapters in one record (key
+// `bookId`); getBookTracks/delBookTracks still handle that legacy format.
+const trackKey = (bookId, i) => bookId + '#' + String(i).padStart(4, '0');
+async function putBookTracks(bookId, trackObjs){
+  for (let i = 0; i < trackObjs.length; i++) await idbPut('tracks', trackKey(bookId, i), trackObjs[i]);
+}
+async function getBookTracks(bookId, count){
+  const legacy = await idbGet('tracks', bookId);            // old single-record format
+  if (legacy && Array.isArray(legacy.tracks)) return legacy.tracks;
+  const out = [];
+  for (let i = 0; i < (count || 0); i++){
+    const rec = await idbGet('tracks', trackKey(bookId, i));
+    if (rec) out.push(rec);
+  }
+  return out;
+}
+async function delBookTracks(bookId, count){
+  for (let i = 0; i < (count || 0); i++) await idbDel('tracks', trackKey(bookId, i));
+  await idbDel('tracks', bookId);   // also clear any legacy single-record
+}
+
+// ---------- .zip support (how iPhone users add a multi-folder book) ----------
+// iOS can't pick a folder, but the Files app can Compress one into a .zip. We read the zip
+// LAZILY with File.slice(): only its small directory is loaded up front, and each chapter is
+// pulled out one at a time while it's being saved — a 1 GB zip never sits in memory at once.
+// Stored (uncompressed) entries are zero-copy slices; deflated ones stream through
+// DecompressionStream. Handles zip64 (books over 4 GB) and skips macOS "__MACOSX" junk.
+const isZip = f => /\.zip$/i.test(f.name || '') || /zip/.test(f.type || '');
+const AUDIO_TYPES = { mp3:'audio/mpeg', m4a:'audio/mp4', m4b:'audio/mp4', mp4:'audio/mp4', aac:'audio/aac',
+  ogg:'audio/ogg', oga:'audio/ogg', opus:'audio/ogg', wav:'audio/wav', flac:'audio/flac', webm:'audio/webm',
+  jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp', gif:'image/gif', bmp:'image/bmp', avif:'image/avif' };
+const typeOfName = n => AUDIO_TYPES[(n.split('.').pop() || '').toLowerCase()] || '';
+const readSlice = async (file, a, b) => new DataView(await file.slice(a, b).arrayBuffer());
+async function listZip(file){
+  const size = file.size, tailLen = Math.min(size, 65557);
+  const tail = await readSlice(file, size - tailLen, size);
+  let e = -1;
+  for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error(`“${file.name}” doesn’t look like a zip file.`);
+  let count = tail.getUint16(e + 10, true), cdSize = tail.getUint32(e + 12, true), cdOff = tail.getUint32(e + 16, true);
+  if (count === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF){          // zip64
+    if (e < 20 || tail.getUint32(e - 20, true) !== 0x07064b50) throw new Error('unsupported zip64 layout');
+    const z64 = Number(tail.getBigUint64(e - 12, true));
+    const r = await readSlice(file, z64, z64 + 56);
+    count = Number(r.getBigUint64(32, true)); cdSize = Number(r.getBigUint64(40, true)); cdOff = Number(r.getBigUint64(48, true));
+  }
+  const cd = await readSlice(file, cdOff, cdOff + cdSize), u8 = new Uint8Array(cd.buffer);
+  const out = [];
+  for (let off = 0, n = 0; n < count && off + 46 <= cdSize; n++){
+    if (cd.getUint32(off, true) !== 0x02014b50) break;
+    const method = cd.getUint16(off + 10, true);
+    let comp = cd.getUint32(off + 20, true), full = cd.getUint32(off + 24, true), local = cd.getUint32(off + 42, true);
+    const nl = cd.getUint16(off + 28, true), xl = cd.getUint16(off + 30, true), cl = cd.getUint16(off + 32, true);
+    const name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nl));
+    for (let x = off + 46 + nl; x + 4 <= off + 46 + nl + xl; ){                       // zip64 extra field
+      const id = cd.getUint16(x, true), len = cd.getUint16(x + 2, true);
+      if (id === 1){ let q = x + 4;
+        if (full === 0xFFFFFFFF){ full = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (comp === 0xFFFFFFFF){ comp = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (local === 0xFFFFFFFF){ local = Number(cd.getBigUint64(q, true)); } }
+      x += 4 + len;
+    }
+    off += 46 + nl + xl + cl;
+    const base = name.split('/').pop();
+    if (!base || name.endsWith('/') || /(^|\/)__MACOSX\//.test(name) || base.startsWith('._') || base.startsWith('.')) continue;
+    out.push({ name, base, method, comp, full, local });
+  }
+  return out;
+}
+async function zipEntryBlob(file, ent){
+  const h = await readSlice(file, ent.local, ent.local + 30);
+  if (h.getUint32(0, true) !== 0x04034b50) throw new Error(`“${ent.base}” is damaged inside the zip.`);
+  const start = ent.local + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+  const raw = file.slice(start, start + ent.comp), type = typeOfName(ent.base);
+  if (ent.method === 0) return new Blob([raw], { type });
+  if (ent.method !== 8) throw new Error(`“${ent.base}” uses a zip compression Steady can’t read (method ${ent.method}).`);
+  if (typeof DecompressionStream === 'undefined') throw new Error('this browser can’t unzip files — update iOS/your browser, or unzip the book first.');
+  const blob = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+  return type ? new Blob([blob], { type }) : blob;
+}
+// Turn picked files into the list addBook works with: zips are opened up (audio entries stay
+// lazy — `zipEntry` — and images are extracted now since they're small, for the cover picker).
+async function expandZips(files){
+  const out = [];
+  for (const f of files){
+    if (!isZip(f)){ out.push(f); continue; }
+    const ents = await listZip(f);
+    // keep the zip's own folders; if everything isn't already under one top folder, use the
+    // zip's name as the book folder so the title comes out right
+    const tops = new Set(ents.map(e => e.name.includes('/') ? e.name.split('/')[0] : ''));
+    const prefix = (tops.size === 1 && !tops.has('')) ? '' : f.name.replace(/\.zip$/i, '') + '/';
+    for (const e of ents){
+      const relativePath = prefix + e.name, type = typeOfName(e.base);
+      if (AUDIO_RE.test(e.base)) out.push({ name: e.base, relativePath, type, size: e.full, zipFile: f, zipEntry: e });
+      else if (IMAGE_RE.test(e.base) && e.full < 15 * 1048576){
+        try { const b = await zipEntryBlob(f, e); const img = new File([b], e.base, { type: b.type }); img.relativePath = relativePath; out.push(img); } catch(err){}
+      }
+    }
+  }
+  return out;
+}
+
+// Add a freshly-picked folder/selection as a NEW book and open it.
+// Shows live progress, can't be double-started, never hangs silently (each chapter write has
+// a time limit), and cleans up after itself if anything fails.
+let adding = false;
+let addCancel = false;
+// The "Binding <title>… 42% loaded" card. pct drives the bar; with no pct the bar sits empty.
+function setAddStatus(msg, pct, title){
+  const el = $('addStatus');
+  if (!msg && pct == null){ el.hidden = true; return; }
+  el.hidden = false;
+  $('addTitle').innerHTML = title ? `Binding <i>${escH(title)}</i>…` : escH(msg);
+  $('addNote').textContent = title ? (msg || '') : '';
+  const p = Math.max(0, Math.min(100, pct || 0));
+  $('addFill').style.width = p + '%';
+  $('addPct').textContent = pct == null ? '' : p + '% loaded';
+  el.querySelector('[role=progressbar]').setAttribute('aria-valuenow', p);
+}
+function setAddBusy(on){
+  adding = on;
+  $('addRow').classList.toggle('busy', on);
+  $('folderPick').disabled = on; $('filePick').disabled = on;
+}
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+const yieldUI = () => new Promise(r => setTimeout(r, 0));
+const fmtMB = b => (b / 1048576 >= 1024 ? (b / 1073741824).toFixed(1) + ' GB' : Math.round(b / 1048576) + ' MB');
+async function addBook(files){
+  if (adding) return;
+  addCancel = false;
+  let all = Array.from(files);
+  if (all.some(isZip)){
+    setAddBusy(true); setAddStatus('Opening zip…');
+    try { all = await expandZips(all); }
+    catch(err){ setAddStatus(''); setAddBusy(false); alert('Couldn’t open that zip: ' + ((err && err.message) || err)); return; }
+    setAddStatus(''); setAddBusy(false);
+  }
+  let arr = all.filter(isAudio);
+  if (!arr.length){ if (files.length) alert('No audio files found in that selection.'); return; }
+  arr.sort((a,b) => comparePaths(pathOf(a), pathOf(b)));
+  const id = genId();
+  let written = 0;
+  setAddBusy(true);
+  try {
+    // Space check up front, so a too-big book fails in one second with a clear reason
+    // instead of grinding for minutes and dying halfway.
+    const need = arr.reduce((n, f) => n + (f.size || 0), 0);
+    setAddStatus(`Adding ${arr.length} chapter${arr.length>1?'s':''} (${fmtMB(need)})…`);
+    if (navigator.storage && navigator.storage.estimate){
+      try {
+        const { quota, usage } = await navigator.storage.estimate();
+        if (quota && need > (quota - (usage || 0)) * 0.95)
+          throw new Error(`this book is ${fmtMB(need)}, but only about ${fmtMB(Math.max(0, quota - (usage||0)))} of storage is free for Steady. Remove a book or free up space on the device, then try again.`);
+      } catch(e){ if (e.message && e.message.startsWith('this book')) throw e; }
+    }
+    // place new books at the top of the shelf
+    const existing = await idbAll('meta');
+    const minOrder = existing.reduce((mn,m) => Math.min(mn, m.order != null ? m.order : -(m.addedAt||0)), 0);
+    const meta = {
+      id, title: bookTitle(arr), addedAt: Date.now(), order: minOrder - 1,
+      count: arr.length, index: 0, time: 0, cover: pickCover(all) || null
+    };
+    for (let i = 0; i < arr.length; i++){
+      const f = arr[i];
+      if (addCancel) throw Object.assign(new Error('cancelled'), { cancelled: true });
+      setAddStatus(`Chapter ${i+1} of ${arr.length} · keep the app open`, Math.round(i/arr.length*100), meta.title);
+      await yieldUI();   // let the progress text paint
+      const blob = f.zipEntry ? await withTimeout(zipEntryBlob(f.zipFile, f.zipEntry), 180000, `unzipping “${f.name}” stalled.`) : f;
+      await withTimeout(idbPut('tracks', trackKey(id, i), { name:f.name, path:pathOf(f), blob }, 85000),
+        180000, `saving chapter ${i+1} (“${f.name}”) stalled. If the files are in Google Drive/iCloud, download them to the device first, then add the book again.`);
+      written = i + 1;
+    }
+    setAddStatus('Finishing up…', 100, meta.title);
+    await idbPut('covers', id, all.filter(isImage));   // all candidate images, for the cover picker
+    await idbPut('meta', id, meta);                    // written LAST: a book only exists once it's complete
+    setAddStatus('');
+    await renderLibrary();
+    // Only jump the player to the new book if nothing is loaded yet. If she's already
+    // listening to a book, leave it playing — the new book just appears in the library.
+    if (!active) await openBook(id);
+  } catch(err){
+    setAddStatus('');
+    // Drop the half-written chapters so a failed import doesn't quietly eat storage.
+    for (let i = 0; i < written; i++) await idbDel('tracks', trackKey(id, i)).catch(()=>{});
+    if (err && err.cancelled) return;   // she tapped Cancel — partial chapters already cleaned up
+    let msg = (err && (err.message || err.name)) || String(err);
+    if (err && err.name === 'QuotaExceededError') msg = 'the device ran out of storage space for Steady. Remove a book or free up space, then try again.';
+    alert('Couldn’t add that book: ' + msg);
+  } finally {
+    setAddBusy(false);
+  }
+}
+
+// Open a saved book: load its files and resume at its saved position (no autoplay).
+async function openBook(id){
+  if (active && active.id === id) { return; }
+  if (isPlaying) await pause();
+  const meta = await idbGet('meta', id);
+  if (!meta) return;
+  const rawTracks = await getBookTracks(id, meta.count);
+  revokeUrls();
+  tracks = rawTracks.map(t => ({ name:t.name, path:t.path||t.name, blob:t.blob, url:URL.createObjectURL(t.blob) }));
+  active = meta;
+  S.activeId = id; persist();
+  lastListenAt = meta.lastListenedAt || 0;   // smart-resume: gap since she last listened
+  $('coverPanel').hidden = true;
+  setCover(meta.cover || null);
+  renderList();
+  cueTrack(Math.min(meta.index||0, tracks.length-1), meta.time||0, false);
+  paintLibraryActive();
+  ensureDurations();   // for the whole-book progress bar
+  if (window.dbxSync) window.dbxSync.bookOpened();   // another device got further? offer to jump there
+}
+
+// Write the active book's meta (index + time) to disk, throttled. Does NOT read
+// the audio element — callers set active.index/active.time themselves.
+// This is a THROTTLE, not a debounce: a pending write is never pushed back. (It used to
+// clearTimeout on every call, and timeupdate calls it every ~250ms — so while the book was
+// playing the write never actually happened. Close the app mid-listen and the saved place
+// was wherever she last paused. Android often kills a closed app without 'pagehide'.)
+let progTimer = null;
+function persistBook(){
+  if (!active) return;
+  updateLibraryRow(active);
+  if (progTimer) return;                      // a write is already scheduled; it'll pick up the latest
+  progTimer = setTimeout(() => { progTimer = null; if (active) idbPut('meta', active.id, active).catch(()=>{}); }, 1000);
+}
+// Write the current place (and settings) right now — used whenever the app might be leaving.
+function flushProgress(){
+  if (active){
+    if (tracks.length && audio.src && !cueing) active.time = audio.currentTime || 0;
+    clearTimeout(progTimer); progTimer = null;
+    idbPut('meta', active.id, active).catch(()=>{});
+  }
+  clearTimeout(saveTimer);
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e){}
+}
+// Capture the live playback position (called from timeupdate while playing).
+function saveProgress(){
+  if (!active) return;
+  active.time = audio.currentTime || 0;
+  persistBook();
+  if (window.dbxSync) window.dbxSync.touch();     // a real position change → (throttled) Dropbox sync
+}
+
+async function deleteBook(id, title){
+  if (!confirm(`Remove “${title}” from this device?`)) return;
+  const dm = await idbGet('meta', id);
+  await delBookTracks(id, dm ? dm.count : 0);
+  await idbDel('meta', id);
+  await idbDel('covers', id);
+  if (active && active.id === id){
+    await pause(); revokeUrls(); tracks = []; active = null; setCover(null);
+    S.activeId = null; persist();
+    $('chaptersCard').hidden = true;
+    audio.removeAttribute('src'); updateNowPlaying();
+  }
+  renderLibrary();
+}
+
+// ----- library list rendering -----
+const progressText = m => `Chapter ${(m.index||0)+1} of ${m.count}` + ((m.index||0) || (m.time>5) ? '' : ' · not started');
+// Whole-book elapsed/total from a book's cached chapter durations (null until they're known).
+function bookProgress(m){
+  const durs = m.durations || [];
+  let total = 0; for (const d of durs) total += d || 0;
+  if (!total) return null;
+  let elapsed = m.time || 0;
+  const idx = m.index || 0;
+  for (let i = 0; i < idx && i < durs.length; i++) elapsed += durs[i] || 0;
+  return { elapsed: Math.max(0, Math.min(elapsed, total)), total };
+}
+// Fill a card's bar + "elapsed / total" line. The book that's actually playing uses the
+// live position; others use their saved meta. Falls back to chapter text before durations exist.
+function renderRowProgress(li, m){
+  const fill = li.querySelector('.bfill'), bbar = li.querySelector('.bbar'), prog = li.querySelector('.bprog');
+  if (!prog) return;
+  let info = bookProgress(m);
+  if (active && m.id === active.id && bookTotal > 0){
+    const elapsed = Math.min((bookOffsets[active.index] || 0) + (audio.currentTime || 0), bookTotal);
+    info = { elapsed, total: bookTotal };
+  }
+  if (info && info.total > 0){
+    if (bbar) bbar.style.display = '';
+    if (fill) fill.style.width = Math.max(0, Math.min(100, info.elapsed / info.total * 100)).toFixed(1) + '%';
+    prog.textContent = `Chapter ${(m.index||0)+1} of ${m.count} · ${fmtHM(info.elapsed)} / ${fmtHM(info.total)}`;
+    const st = li.querySelector('.bstat');
+    if (st && !(active && m.id === active.id)){
+      const done = info.elapsed / info.total > 0.995;
+      st.hidden = !done; st.className = 'bstat done'; st.textContent = 'Finished';
+    }
+  } else {
+    if (bbar) bbar.style.display = 'none';   // durations not known yet → hide bar
+    const started = (m.index || 0) || (m.time || 0) > 5;
+    prog.textContent = started ? progressText(m) : 'Not started';
+  }
+}
+let libCoverUrls = [];
+async function renderLibrary(){
+  libCoverUrls.forEach(u => URL.revokeObjectURL(u)); libCoverUrls = [];
+  const metas = await idbAll('meta');
+  const rank = m => (m.order != null ? m.order : -(m.addedAt||0));
+  metas.sort((a,b) => rank(a) - rank(b));
+  const ul = $('bookList');
+  $('shelfEmpty').hidden = metas.length > 0;
+  if (!metas.length){ ul.innerHTML = ''; return; }
+  ul.innerHTML = '';
+  for (const m of metas){
+    const li = document.createElement('li');
+    li.dataset.id = m.id;
+    if (active && m.id === active.id) li.classList.add('current');
+    let coverHtml = `<div class="bcov cover-ph" style="background:${spineOf(m.title)}"><span class="ph-rule"></span>${escH(m.title)}</div>`;
+    if (m.cover){ const u = URL.createObjectURL(m.cover); libCoverUrls.push(u); coverHtml = `<img class="bcov" src="${u}" alt="">`; }
+    const isNow = !!(active && m.id === active.id);
+    li.innerHTML = `<button class="icon-btn quiet bdrag" type="button" aria-label="Drag to reorder"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.6"/><circle cx="10" cy="3" r="1.6"/><circle cx="4" cy="9" r="1.6"/><circle cx="10" cy="9" r="1.6"/><circle cx="4" cy="15" r="1.6"/><circle cx="10" cy="15" r="1.6"/></svg></button>`
+      + coverHtml
+      + `<div class="bmain"><div class="bstat now"${isNow ? '' : ' hidden'}><i class="dot teal"></i>Now playing</div><div class="btitle"></div><div class="bprog"></div><div class="bar bbar"><i class="bfill"></i></div></div>`
+      + `<div class="bbtns"><button class="icon-btn quiet bedit" type="button" aria-label="Rename"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>`
+      + `<button class="icon-btn quiet bdel" type="button" aria-label="Remove from shelf"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+    li.querySelector('.btitle').textContent = m.title;
+    renderRowProgress(li, m);
+    li.querySelector('.bmain').onclick = () => { openBook(m.id); showTab('listen'); };
+    li.querySelector('.bcov').onclick = () => { openBook(m.id); showTab('listen'); };
+    li.querySelector('.bedit').onclick = e => { e.stopPropagation(); renameBook(m.id, m.title); };
+    li.querySelector('.bdel').onclick = e => { e.stopPropagation(); deleteBook(m.id, m.title); };
+    li.querySelector('.bdrag').addEventListener('pointerdown', e => startDrag(e, li));
+    ul.appendChild(li);
+  }
+}
+
+async function renameBook(id, cur){
+  const name = prompt('Rename book:', cur);
+  if (name == null) return;
+  const t = name.trim();
+  if (!t) return;
+  const meta = await idbGet('meta', id);
+  if (!meta) return;
+  meta.title = t;
+  await idbPut('meta', id, meta);
+  if (active && active.id === id){ active.title = t; updateSession(isPlaying ? 'playing' : 'paused'); }
+  renderLibrary();
+}
+
+// ----- drag to reorder (pointer-based, works for touch + mouse) -----
+function startDrag(e, li){
+  e.preventDefault(); e.stopPropagation();
+  const ul = $('bookList');
+  li.classList.add('dragging');
+  const move = ev => {
+    const y = ev.clientY;
+    const after = [...ul.children].find(c => c !== li && y < c.getBoundingClientRect().top + c.offsetHeight/2);
+    if (after) ul.insertBefore(li, after); else ul.appendChild(li);
+  };
+  const up = async () => {
+    li.classList.remove('dragging');
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    await commitOrder();
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+// Write the on-screen order back to each book's meta record.
+async function commitOrder(){
+  const ids = [...$('bookList').querySelectorAll('li')].map(li => li.dataset.id).filter(Boolean);
+  for (let i=0;i<ids.length;i++){
+    const m = await idbGet('meta', ids[i]);
+    if (m && m.order !== i){ m.order = i; await idbPut('meta', m.id, m); }
+  }
+}
+function paintLibraryActive(){
+  document.querySelectorAll('#bookList li').forEach(li => {
+    const on = !!active && li.dataset.id === active.id;
+    li.classList.toggle('current', on);
+    const st = li.querySelector('.bstat.now'); if (st) st.hidden = !on;
+  });
+}
+function updateLibraryRow(m){
+  const li = document.querySelector(`#bookList li[data-id="${m.id}"]`);
+  if (li) renderRowProgress(li, m);
+}
+
+// drop the common top-level book folder; show the rest of the path so order is clear
+let commonPrefix = '';
+function computeCommonPrefix(){
+  const paths = tracks.map(t => (t.path||t.name).split('/').slice(0,-1));
+  if (!paths.length){ commonPrefix=''; return; }
+  let pre = paths[0];
+  for (const p of paths){
+    let k=0; while(k<pre.length && k<p.length && pre[k]===p[k]) k++;
+    pre = pre.slice(0,k);
+  }
+  commonPrefix = pre.length ? pre.join('/')+'/' : '';
+}
+function trackLabel(t){
+  let p = (t.path||t.name);
+  if (commonPrefix && p.startsWith(commonPrefix)) p = p.slice(commonPrefix.length);
+  return p.replace(/\.[^.]+$/, '');           // strip extension
+}
+
+const TICK = '<svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+function updateChSub(){
+  if (!active){ $('chSub').textContent = ''; return; }
+  let s = `${active.title} · ${active.index+1} of ${tracks.length}`;
+  if (bookTotal > 0) s += ` · ${fmtHM(bookTotal - ((bookOffsets[active.index]||0) + (audio.currentTime||0)))} left`;
+  $('chSub').textContent = s;
+}
+function renderList(){
+  const ul = $('trackList');
+  if (!tracks.length){ ul.innerHTML = '<li class="empty">No chapters yet.</li>'; return; }
+  computeCommonPrefix();
+  const cur = active ? active.index : -1;
+  const durs = (active && active.durations) || [];
+  ul.innerHTML = '';
+  tracks.forEach((t, i) => {
+    const li = document.createElement('li');
+    if (i === cur){ li.className = 'current'; li.setAttribute('aria-current', 'true'); }
+    else if (i < cur) li.className = 'done';
+    li.innerHTML = `<span class="n">${i+1}</span><span class="name"></span><span class="d">${durs[i] ? fmt(durs[i]) : ''}</span>${i < cur ? TICK : '<span class="tick"></span>'}`;
+    li.querySelector('.name').textContent = trackLabel(t);
+    li.onclick = () => { cueTrack(i, 0, isPlaying); closeSheets(); };
+    ul.appendChild(li);
+  });
+  updateChSub();
+}
+
+// ---------- core playback ----------
+let isPlaying = false;
+let lastListenAt = 0;            // ms timestamp of last active playback (for smart resume)
+let bookOffsets = [], bookTotal = 0;
+let cueing = false;             // true while we're swapping tracks (noise should keep covering the gap)
+let wantPlaying = false;        // the user's intended play state (survives external pauses like a device switch)
+
+function cueTrack(i, time, autoplay){
+  if (!tracks.length || !active) return;
+  i = Math.max(0, Math.min(i, tracks.length-1));
+  active.index = i; active.time = time||0; persistBook();
+  cueing = true;               // the <audio> 'pause' from this src swap must NOT stop the noise
+  const startTime = active.time || 0;
+  audio.src = tracks[i].url;
+  applyRate();
+  if (startTime > 0){
+    // need to seek — wait for metadata, then position and (optionally) play
+    audio.addEventListener('loadedmetadata', () => {
+      audio.currentTime = startTime;
+      applyRate();
+      cueing = false;
+      if (autoplay) play();
+    }, { once:true });
+    audio.load();
+  } else {
+    // starting at 0 (auto-advance / chapter change): play immediately so iOS keeps the
+    // audio session alive across the boundary.
+    cueing = false;
+    if (autoplay) play(); else audio.load();
+  }
+  setTimeout(() => { cueing = false; }, 5000);   // safety, in case metadata never loads
+  renderList();
+  updateNowPlaying();
+}
+
+// Re-assert the chosen speed — iOS Safari resets playbackRate to 1 on play/load.
+// defaultPlaybackRate matters most: loading a new src resets playbackRate TO the default,
+// so if the default is 1× every new chapter starts at 1× and then gets yanked to her speed a
+// moment later — and that mid-stream rate change is what silenced the first seconds of each
+// chapter (a few words, then a gap while the clock kept running). With the default set, each
+// chapter starts at the right speed and the later re-asserts are no-ops.
+function applyRate(){
+  try { audio.defaultPlaybackRate = S.speed; audio.playbackRate = S.speed; audio.preservesPitch = true; } catch(e){}
+}
+
+async function play(){
+  if (!tracks.length) return;
+  wantPlaying = true;
+  // CRITICAL for lock-screen resume: on iOS, both seeking and changing playbackRate on a
+  // BACKGROUNDED element leave it advancing its clock but SILENT. So when we're resuming
+  // from the lock screen (document hidden) we do neither — just a clean play(). The rewind
+  // and speed are re-applied when the app comes back to the foreground (visibilitychange).
+  const foreground = document.visibilityState === 'visible';
+  // Smart resume: if it's been >5s since she last listened, rewind 15s so she
+  // catches the lead-up to where she stopped (clamped to the chapter start).
+  if (foreground && lastListenAt && Date.now() - lastListenAt > 5000){
+    audio.currentTime = Math.max(0, (audio.currentTime || 0) - 15);
+  }
+  // Start the book first and synchronously (helps the auto-advance survive on iOS).
+  try { const p = audio.play(); if (p && p.catch) p.catch(()=>{}); } catch(e){}
+  if (foreground){ applyRate(); setTimeout(applyRate, 150); }   // iOS resets rate after play
+  // Then the background noise (its own looping element). Don't restart it if it's
+  // already running (e.g. we came in mid track-swap).
+  if (S.noiseType !== 'off' && noiseAudio.paused) startNoise(S.noiseType);
+}
+
+async function pause(){
+  wantPlaying = false;
+  audio.pause();
+  if (window.dbxSync) window.dbxSync.pushNow();
+  // Stop the noise too so the speaker/headphones are allowed to sleep (saves battery).
+  stopNoise();
+}
+
+function togglePlay(){ isPlaying ? pause() : play(); }
+
+function nextTrack(){
+  if (!active) return;
+  if (active.index < tracks.length-1) cueTrack(active.index+1, 0, true);
+  else { markBookFinished(active.id, active.title, active.cover); pause(); audio.currentTime = audio.duration||0; } // end of book
+}
+function prevTrack(){
+  if (!active) return;
+  if (audio.currentTime > 3 || active.index === 0) { audio.currentTime = 0; }
+  else cueTrack(active.index-1, 0, isPlaying);
+}
+
+// ---------- audio element events ----------
+audio.addEventListener('play', () => {
+  isPlaying = true; setPlayIcon(true); updateSession('playing');
+  if (document.visibilityState === 'visible') applyRate();   // never touch rate in background — it mutes on iOS
+  // keep the noise following the book — including when playback auto-resumes (e.g. after
+  // a device switch). Don't restart it mid track-swap; it's already covering the gap.
+  if (S.noiseType !== 'off' && noiseAudio.paused) startNoise(S.noiseType);
+});
+audio.addEventListener('playing', () => { if (document.visibilityState === 'visible') applyRate(); });
+audio.addEventListener('ratechange', () => {
+  // if something (iOS) reset the rate away from what she chose, restore it — but only in the
+  // foreground; re-asserting the rate on a backgrounded element silences it.
+  if (document.visibilityState !== 'visible') return;
+  if (Math.abs(audio.playbackRate - S.speed) > 0.01) applyRate();
+});
+// When the app returns to the foreground, re-assert the chosen speed (we skipped it while
+// backgrounded so playback wouldn't go silent).
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && isPlaying) applyRate();
+});
+audio.addEventListener('pause', () => {
+  isPlaying = false; setPlayIcon(false); updateSession('paused');
+  flushStats();   // bank the listening time from this session promptly
+  flushProgress(); // and save her exact place the moment the book stops
+  // If something OUTSIDE the app paused the book (another app grabbing audio focus),
+  // stop the noise too — unless we're mid track-swap, where the noise covers the gap.
+  // A chapter reaching its natural end also fires 'pause' (just BEFORE 'ended'); keep the
+  // noise running through that so the speaker never hears silence at the chapter boundary.
+  // (On the book's last chapter, nextTrack() calls pause() which stops the noise itself.)
+  if (!cueing && !audio.ended) stopNoise();
+});
+audio.addEventListener('ended', () => nextTrack());
+audio.addEventListener('timeupdate', () => {
+  if (!seeking){
+    const d = audio.duration||0;
+    const pct = d ? audio.currentTime/d*100 : 0;
+    $('seek').value = pct * 10;
+    setP($('seek'), pct);
+    $('tCur').textContent = fmt(audio.currentTime);
+  }
+  // remember where we are in this book (throttled write inside saveProgress)
+  if (!audio.paused){
+    lastListenAt = Date.now();
+    if (active) active.lastListenedAt = lastListenAt;
+    saveProgress();
+  }
+  updateBookBar();
+  updateSessionPosition();
+});
+audio.addEventListener('durationchange', () => { $('tDur').textContent = fmt(audio.duration); });
+
+function updateNowPlaying(){
+  const t = active ? tracks[active.index] : null;
+  $('npTitle').textContent = active ? active.title : 'No book loaded';
+  $('npMeta').innerHTML = t ? `Chapter ${active.index+1} of ${tracks.length} · <i>${escH(trackLabel(t))}</i>` : '';
+  $('coverEditBtn').hidden = !active;
+  // empty lectern vs. a book on it
+  $('npEmpty').hidden = !!active; $('npBook').hidden = !active;
+  $('transport').classList.toggle('resting', !active);
+  $('restingNote').hidden = !!active; $('chNav').hidden = !active;
+  if (!active){ $('bookBarWrap').hidden = true; $('coverPanel').hidden = true; $('chaptersCard').hidden = true; }
+  updateNoiseRow();
+  updateSession('paused');
+}
+
+// ---------- whole-book progress bar ----------
+function probeDuration(url){
+  return new Promise(res => {
+    const a = new Audio();
+    a.preload = 'metadata';
+    const done = v => { try{ a.src=''; }catch(e){} res(isFinite(v) && v>0 ? v : 0); };
+    a.addEventListener('loadedmetadata', () => done(a.duration), { once:true });
+    a.addEventListener('error', () => done(0), { once:true });
+    a.src = url;
+  });
+}
+function computeOffsets(){
+  bookOffsets = []; let acc = 0;
+  const durs = (active && active.durations) || [];
+  for (let i=0;i<tracks.length;i++){ bookOffsets[i] = acc; acc += durs[i] || 0; }
+  bookTotal = acc;
+}
+function updateBookBar(){
+  const wrap = $('bookBarWrap');
+  if (!active || !tracks.length || bookTotal <= 0){ wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const elapsed = (bookOffsets[active.index] || 0) + (audio.currentTime || 0);
+  const pct = Math.max(0, Math.min(100, elapsed / bookTotal * 100));
+  $('bookFill').style.width = pct.toFixed(2) + '%';
+  $('bookPct').textContent = Math.floor(pct) + '%';
+  $('bookCur').textContent = fmtHM(elapsed);
+  $('bookTot').textContent = fmtHM(bookTotal - elapsed) + ' left';
+}
+let durToken = 0;
+async function ensureDurations(){
+  if (!active || !tracks.length) return;
+  const token = ++durToken;
+  if (active.durations && active.durations.length === tracks.length){
+    computeOffsets(); updateBookBar(); return;
+  }
+  const durs = new Array(tracks.length).fill(0);
+  active.durations = durs;
+  for (let i=0;i<tracks.length;i++){
+    if (token !== durToken) return;        // another book was opened — abort
+    durs[i] = await probeDuration(tracks[i].url);
+    computeOffsets(); updateBookBar();
+  }
+  if (token === durToken){ idbPut('meta', active.id, active); }   // cache durations
+}
+
+// ---------- UI: transport ----------
+function setPlayIcon(playing){
+  $('playIcon').innerHTML = playing
+    ? '<rect x="6" y="5" width="4.5" height="14" rx="1"/><rect x="13.5" y="5" width="4.5" height="14" rx="1"/>'   // pause
+    : '<path d="M8.5 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L10 4.34a1 1 0 0 0-1.5.86z"/>';            // play
+  $('playBtn').setAttribute('aria-label', playing ? 'Pause book and noise' : 'Play book and noise');
+}
+// jump forward/back, carrying across track boundaries (clamped to the whole book)
+function skip(sec){
+  if (!active || !tracks.length) return;
+  const durs = active.durations;
+  const ready = durs && durs.length === tracks.length && durs.every(d => d > 0) && bookTotal > 0;
+  if (ready){
+    // work in whole-book time so a jump can roll into the next/previous chapter
+    const cur = (bookOffsets[active.index] || 0) + (audio.currentTime || 0);
+    const target = Math.max(0, Math.min(bookTotal, cur + sec));
+    let i = 0;
+    while (i < tracks.length - 1 && target >= bookOffsets[i+1]) i++;
+    const within = Math.max(0, target - bookOffsets[i]);
+    if (i === active.index){ audio.currentTime = within; saveProgress(); }
+    else cueTrack(i, within, isPlaying);
+    return;
+  }
+  // fallback (durations still probing): cross into an adjacent track using the current length
+  const d = audio.duration || 0;
+  const t = (audio.currentTime || 0) + sec;
+  if (d && t > d && active.index < tracks.length - 1){ cueTrack(active.index+1, t - d, isPlaying); return; }
+  if (t < 0 && active.index > 0){ cueTrack(active.index-1, 0, isPlaying); return; }
+  audio.currentTime = Math.max(0, d ? Math.min(t, d) : Math.max(0, t));
+  saveProgress();
+}
+// Chapter nav with a 30s undo: after a chapter change, tapping the OPPOSITE button
+// within 30s puts her back exactly where she was (in case she bumped it by accident).
+let navUndo = null;   // { dir:'next'|'prev', index, time, at }
+const NAV_UNDO_MS = 30000;
+function navNext(){
+  if (!active) return;
+  if (navUndo && navUndo.dir === 'prev' && Date.now() - navUndo.at < NAV_UNDO_MS){
+    const u = navUndo; navUndo = null; cueTrack(u.index, u.time, isPlaying); return;
+  }
+  navUndo = { dir:'next', index:active.index, time:audio.currentTime||0, at:Date.now() };
+  nextTrack(false);
+  offerNavUndo();
+}
+function navPrev(){
+  if (!active) return;
+  if (navUndo && navUndo.dir === 'next' && Date.now() - navUndo.at < NAV_UNDO_MS){
+    const u = navUndo; navUndo = null; cueTrack(u.index, u.time, isPlaying); return;
+  }
+  navUndo = { dir:'prev', index:active.index, time:audio.currentTime||0, at:Date.now() };
+  prevTrack();
+  offerNavUndo();
+}
+let toastTimer = null;
+function showToast(msg, onUndo, ms){
+  $('toastMsg').textContent = msg;
+  $('toastUndo').hidden = !onUndo;
+  $('toastUndo').onclick = () => { hideToast(); if (onUndo) onUndo(); };
+  $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, ms || 30000);
+}
+function hideToast(){ clearTimeout(toastTimer); $('toast').hidden = true; }
+function offerNavUndo(){
+  if (!navUndo || !active) return;
+  const u = navUndo;
+  showToast(`Now Chapter ${active.index+1} of ${tracks.length}`, () => { if (navUndo === u){ navUndo = null; cueTrack(u.index, u.time, isPlaying); } }, NAV_UNDO_MS);
+}
+$('playBtn').onclick = togglePlay;
+$('nextBtn').onclick = navNext;
+$('prevBtn').onclick = navPrev;
+$('back15').onclick = () => skip(-15);
+$('fwd15').onclick = () => skip(15);
+$('back60').onclick = () => skip(-60);
+$('fwd60').onclick = () => skip(60);
+
+// Auto rewind 15s when the audio output changes (Bluetooth speaker / headphones
+// connect or disconnect) — you usually miss a moment while the audio switches over.
+let lastRouteRewind = 0;
+function onAudioRouteChange(){
+  if (!active || !tracks.length) return;
+  const now = Date.now();
+  if (now - lastRouteRewind < 2500) return;     // collapse duplicate triggers
+  lastRouteRewind = now;
+  skip(-15);                                    // catch the moment lost during the switch
+  // A device switch usually pauses playback; if she was listening, resume on the new device.
+  if (wantPlaying){ lastListenAt = Date.now(); play(); }
+}
+if (navigator.mediaDevices){
+  // priming the device list helps some browsers actually emit 'devicechange'
+  if (navigator.mediaDevices.enumerateDevices) navigator.mediaDevices.enumerateDevices().catch(()=>{});
+  if (navigator.mediaDevices.addEventListener){
+    const bootAt = Date.now();
+    navigator.mediaDevices.addEventListener('devicechange', () => {
+      if (Date.now() - bootAt < 3000) return;   // ignore the initial device-list settle
+      setTimeout(onAudioRouteChange, 500);      // let the switch complete first
+    });
+  }
+}
+// (The old Web Audio output-latency route-change fallback was removed along with the
+// Web Audio engine; the 'devicechange' listener above is the route-switch detector.)
+
+// ---------- change cover ----------
+let coverCandUrls = [];
+const sameBlob = (a,b) => a && b && a.size === b.size && a.type === b.type;
+async function openCoverPanel(){
+  if (!active) return;
+  coverCandUrls.forEach(u => URL.revokeObjectURL(u)); coverCandUrls = [];
+  const grid = $('coverGrid'); grid.innerHTML = '';
+  const cands = (await idbGet('covers', active.id)) || [];
+  const list = cands.slice();
+  if (active.cover && !list.some(b => sameBlob(b, active.cover))) list.unshift(active.cover);
+  if (!list.length){ grid.innerHTML = '<div class="none">No images saved with this book — upload one below.</div>'; }
+  list.forEach(blob => {
+    const u = URL.createObjectURL(blob); coverCandUrls.push(u);
+    const im = document.createElement('img'); im.src = u; im.alt = '';
+    if (sameBlob(blob, active.cover)) im.className = 'sel';
+    im.onclick = () => setActiveCover(blob);
+    grid.appendChild(im);
+  });
+  $('coverPanel').hidden = false;
+}
+async function setActiveCover(blob){
+  if (!active) return;
+  active.cover = blob;
+  setCover(blob);
+  await idbPut('meta', active.id, active);
+  const cands = (await idbGet('covers', active.id)) || [];
+  if (!cands.some(b => sameBlob(b, blob))){ cands.push(blob); await idbPut('covers', active.id, cands); }
+  renderLibrary();
+  openCoverPanel();   // refresh thumbnails + selection highlight
+}
+$('coverEditBtn').onclick = () => openCoverPanel();
+$('coverDone').onclick = () => { $('coverPanel').hidden = true; };
+$('coverFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) setActiveCover(f); e.target.value=''; });
+
+let seeking = false;
+const seek = $('seek');
+seek.addEventListener('input', () => {
+  seeking = true;
+  const d = audio.duration||0;
+  setP(seek, seek.value/10);
+  $('tCur').textContent = fmt(d * seek.value/1000);
+});
+seek.addEventListener('change', () => {
+  const d = audio.duration||0;
+  audio.currentTime = d * seek.value/1000;
+  seeking = false;
+});
+
+// ---------- UI: add books ----------
+// reset .value so re-picking the same folder still fires 'change'
+$('filePick').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value=''; addBook(fs); });
+$('folderPick').addEventListener('change', e => { const fs = Array.from(e.target.files); e.target.value=''; addBook(fs); });
+$('clearBtn').onclick = () => { addCancel = true; setAddStatus('Cancelling…', 0); };   // Cancel an add in progress
+
+// ---------- backup: export / import everything ----------
+const BACKUP_STORES = ['meta','tracks','noise','covers'];
+// deep-replace Blobs with {__b:index}, collecting the blobs in order
+function extractBlobs(value, blobs){
+  if (value instanceof Blob){ const i = blobs.length; blobs.push(value); return { __b:i }; }
+  if (Array.isArray(value)) return value.map(v => extractBlobs(v, blobs));
+  if (value && typeof value === 'object'){ const o={}; for (const k in value) o[k]=extractBlobs(value[k], blobs); return o; }
+  return value;
+}
+function restoreBlobs(value, getBlob){
+  if (Array.isArray(value)) return value.map(v => restoreBlobs(v, getBlob));
+  if (value && typeof value === 'object'){
+    if (typeof value.__b === 'number') return getBlob(value.__b);
+    const o={}; for (const k in value) o[k]=restoreBlobs(value[k], getBlob); return o;
+  }
+  return value;
+}
+const setBackupStatus = m => { $('backupStatus').textContent = m || ''; };
+
+async function exportData(){
+  setBackupStatus('Preparing…');
+  const blobs = [];
+  const dump = { v:1, ls:{}, stores:{} };
+  dump.ls[LS] = localStorage.getItem(LS);
+  for (const store of BACKUP_STORES){
+    const entries = await idbEntries(store);
+    if (store === 'tracks'){
+      // Emit ONE entry per chapter so import can write them individually (progress +
+      // small mobile-friendly writes). Split any legacy single-record books here too.
+      const out = [];
+      for (const e of entries){
+        if (e.value && Array.isArray(e.value.tracks)){
+          e.value.tracks.forEach((t, i) => out.push({ k: trackKey(e.key, i), v: extractBlobs(t, blobs) }));
+        } else {
+          out.push({ k: e.key, v: extractBlobs(e.value, blobs) });
+        }
+      }
+      dump.stores.tracks = out;
+    } else {
+      dump.stores[store] = entries.map(e => ({ k:e.key, v:extractBlobs(e.value, blobs) }));
+    }
+  }
+  dump.blobs = blobs.map(b => ({ size:b.size, type:b.type }));
+  const enc = new TextEncoder().encode(JSON.stringify(dump));
+  const head = new Uint8Array(4);
+  new DataView(head.buffer).setUint32(0, enc.length, false);   // header = length of the JSON manifest
+  const out = new Blob([head, enc, ...blobs], { type:'application/octet-stream' });
+  const url = URL.createObjectURL(out);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `steady-backup-${new Date().toISOString().slice(0,10)}.steadybak`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+  const mb = (out.size/1048576).toFixed(1);
+  setBackupStatus(`Exported (${mb} MB)`);
+}
+
+async function importData(file){
+  if (!confirm('Import this backup? Books and progress from the file will be added to (and overwrite matching) what’s on this device.')) return;
+  setBackupStatus('Importing…');
+  try {
+    if (file.size < 8) throw new Error('the file is empty or too small.');
+    // Pull the ENTIRE backup into memory once, up front. Over a multi-minute import iOS
+    // can invalidate a picked file's handle, and an iCloud-backed file may only be
+    // partially downloaded — either way a later .slice() read dies deep in the loop
+    // (the "stops at ~3%" failure that never happens on a computer). Reading it all now
+    // forces a full local copy and fails early + clearly if it can't; every read below is
+    // then pure in-memory RAM, so the loop can't die partway.
+    setBackupStatus('Reading file…');
+    let buf;
+    try { buf = await file.arrayBuffer(); }
+    catch(e){ throw new Error('couldn’t read the whole file into memory. If it lives in iCloud/Files, open the Files app, tap the backup to download it fully (until the cloud icon is gone), then import again.'); }
+    if (buf.byteLength < 8) throw new Error('the file is empty or too small.');
+    const len = new DataView(buf, 0, 4).getUint32(0, false);
+    if (len <= 0 || len + 4 > buf.byteLength){
+      throw new Error('the file header is invalid — it was likely altered in transfer. Send the backup by AirDrop or a direct file copy rather than email/messaging, which can corrupt it.');
+    }
+    let dump;
+    try { dump = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))); }
+    catch(e){ throw new Error('the backup contents could not be read — the file was probably corrupted in transfer. Try AirDrop or a direct copy.'); }
+    if (!dump || !dump.stores) throw new Error('this doesn’t look like a Steady backup file.');
+    const offsets = []; let off = 4 + len;
+    (dump.blobs||[]).forEach(b => { offsets.push(off); off += b.size; });
+    if (off > buf.byteLength) throw new Error('the backup is incomplete (some audio is missing) — the file may have been truncated during download or transfer.');
+    const getBlob = i => new Blob([new Uint8Array(buf, offsets[i], dump.blobs[i].size)], { type: dump.blobs[i].type });
+    // Write 'meta' LAST so a book never appears in the Bookshelf until its audio is fully
+    // stored — if the import is interrupted, you get missing books, never broken ones.
+    const IMPORT_ORDER = ['tracks','covers','noise','meta'];
+    let total = 0; for (const s of IMPORT_ORDER) total += (dump.stores[s]||[]).length;
+    let done = 0;
+    for (const store of IMPORT_ORDER){
+      for (const e of (dump.stores[store] || [])){
+        await idbPut(store, e.k, restoreBlobs(e.v, getBlob), 120000);
+        done++;
+        setBackupStatus(`Importing… ${total ? Math.round(done/total*100) : 100}% (large books take a few minutes — don't close the app)`);
+      }
+    }
+    if (dump.ls && dump.ls[LS] != null) localStorage.setItem(LS, dump.ls[LS]);
+    setBackupStatus('Imported — reloading…');
+    setTimeout(() => location.reload(), 600);
+  } catch(err){
+    setBackupStatus('Import failed');
+    let msg = (err && (err.message || err.name)) || 'unknown error';
+    try {
+      if (navigator.storage && navigator.storage.estimate){
+        const est = await navigator.storage.estimate();
+        const usedMB = Math.round((est.usage||0)/1048576), quotaMB = Math.round((est.quota||0)/1048576);
+        msg += `  ·  storage: ${usedMB} MB used of ~${quotaMB} MB available`;
+      }
+    } catch(e){}
+    alert('Import failed: ' + msg + '\n\nIf this is a space problem: free up room on the device (remove some books), or do the import on a computer, which has far more room.');
+  }
+}
+$('exportBtn').onclick = exportData;
+$('importFile').addEventListener('change', e => { const f=e.target.files[0]; if (f) importData(f); e.target.value=''; });
+
+// ---------- UI: noise types (built-in + custom files) ----------
+let customNoises = [];   // [{id, name}]
+async function loadNoiseList(){
+  const recs = await idbAll('noise');
+  recs.sort((a,b) => (a.addedAt||0) - (b.addedAt||0));
+  customNoises = recs.map(r => ({ id:r.id, name:r.name }));
+  // if the saved selection points at a custom noise that no longer exists, fall back
+  if (S.noiseType && S.noiseType[0]==='c' && !customNoises.some(n => 'c:'+n.id === S.noiseType)){
+    S.noiseType = 'brown'; persist();
+  }
+  renderNoiseTypes();
+}
+function renderNoiseTypes(){
+  const seg = $('noiseType'); seg.innerHTML = '';
+  const mk = (type,label) => { const b=document.createElement('button'); b.type='button'; b.textContent=label; b.setAttribute('role','radio');
+    const on = type===S.noiseType; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.onclick=()=>selectNoise(type); return b; };
+  seg.appendChild(mk('brown','Brown'));
+  seg.appendChild(mk('pink','Pink'));
+  seg.appendChild(mk('white','White'));
+  seg.appendChild(mk('off','Off'));
+  // your own sounds: chips, before the "Add a sound" button
+  const chips = $('noiseChips');
+  chips.querySelectorAll('.chip').forEach(c => c.remove());
+  const add = chips.querySelector('.chip-add');
+  for (const n of customNoises){
+    const type = 'c:'+n.id;
+    const c = document.createElement('span');
+    c.className = 'chip' + (type===S.noiseType ? ' on' : '');
+    c.setAttribute('role','radio'); c.setAttribute('aria-checked', type===S.noiseType);
+    c.innerHTML = '<span class="cn"></span><button class="icon-btn quiet" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    c.querySelector('.cn').textContent = n.name;
+    c.querySelector('button').setAttribute('aria-label', 'Remove ' + n.name);
+    c.onclick = () => selectNoise(type);
+    c.querySelector('button').onclick = e => { e.stopPropagation(); deleteNoise(n.id, n.name); };
+    chips.insertBefore(c, add);
+  }
+  updateNoiseRow();
+}
+// Now Playing's "Brown noise · 35%" row
+function updateNoiseRow(){
+  if (!$('nrTitle')) return;
+  const t = S.noiseType, custom = t.startsWith('c:') ? customNoises.find(n => 'c:'+n.id === t) : null;
+  const name = t === 'off' ? 'Noise off' : custom ? custom.name : (t[0].toUpperCase() + t.slice(1) + ' noise');
+  $('nrTitle').textContent = t === 'off' ? name : `${name} · ${S.noiseVol}%`;
+  $('nrSub').textContent = (t === 'off' ? 'Tap to add a steady hush under the book' : 'Plays with the book') + ` · speed ${S.speed}×`;
+}
+function selectNoise(type){
+  S.noiseType = type; persist(); renderNoiseTypes();
+  if (type === 'off' || !isPlaying){ stopNoise(); return; }
+  startNoise(type);   // switching while playing — swap the noise immediately
+}
+async function addNoise(files){
+  const arr = Array.from(files).filter(isAudio);
+  if (!arr.length){ if (files.length) alert('Please choose an audio file.'); return; }
+  let firstId = null;
+  for (const f of arr){
+    const id = genId();
+    await idbPut('noise', id, { id, name: f.name.replace(/\.[^.]+$/,''), blob: f, addedAt: Date.now() });
+    if (!firstId) firstId = id;
+  }
+  await loadNoiseList();
+  if (firstId) selectNoise('c:'+firstId);   // switch to the newly added noise
+}
+async function deleteNoise(id, name){
+  if (!confirm(`Remove noise “${name}”?`)) return;
+  await idbDel('noise', id);
+  customRms.delete(id);
+  if (customUrls.has(id)){ URL.revokeObjectURL(customUrls.get(id)); customUrls.delete(id); }
+  for (const k of [...customBaked.keys()]){ if (k.startsWith(id+':')){ URL.revokeObjectURL(customBaked.get(k)); customBaked.delete(k); } }
+  if (S.noiseType === 'c:'+id){ S.noiseType = 'brown'; persist(); }
+  await loadNoiseList();
+  if (S.noiseType !== 'off' && isPlaying) startNoise(S.noiseType); else stopNoise();
+}
+$('noiseFile').addEventListener('change', e => { addNoise(e.target.files); e.target.value=''; });
+
+const noiseVol = $('noiseVol');
+noiseVol.addEventListener('input', () => {
+  S.noiseVol = +noiseVol.value; persist();
+  $('noiseVolVal').textContent = S.noiseVol + '%';
+  setP(noiseVol, S.noiseVol);
+  applyNoiseVol();
+  updateNoiseRow();
+});
+// On release (and via the +/- taps, which also fire 'change'), re-bake the noise file to the
+// new level on platforms where .volume is ignored (iOS). Runs inside the gesture.
+noiseVol.addEventListener('change', refreshBakedNoise);
+
+// ---------- UI: speed (no book-volume control: the device volume sets loudness) ----------
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+const speedRange = $('speedRange');
+function nearestSpeedIdx(v){ let bi=2, bd=Infinity; SPEEDS.forEach((s,i)=>{ const d=Math.abs(s-v); if(d<bd){bd=d;bi=i;} }); return bi; }
+function paintSpeed(){
+  speedRange.value = nearestSpeedIdx(S.speed);
+  $('speedVal').textContent = SPEEDS[+speedRange.value] + '×';
+  setP(speedRange, +speedRange.value / 8 * 100);
+  updateNoiseRow();
+}
+speedRange.addEventListener('input', () => {
+  const v = SPEEDS[+speedRange.value];
+  S.speed = v; persist();
+  applyRate();
+  $('speedVal').textContent = v + '×';
+  setP(speedRange, +speedRange.value / 8 * 100);
+  updateNoiseRow();
+});
+
+// ---------- +/- nudge buttons on the sliders ----------
+function stepSlider(el, amt){
+  const min = +el.min || 0, max = +el.max || 100;
+  el.value = Math.max(min, Math.min(max, (+el.value) + amt));
+  el.dispatchEvent(new Event('input', { bubbles:true }));    // reuse the slider's own handler
+  el.dispatchEvent(new Event('change', { bubbles:true }));   // commit (re-bakes iOS noise level in-gesture)
+}
+$('noiseM').onclick = () => stepSlider(noiseVol, -5);
+$('noiseP').onclick = () => stepSlider(noiseVol, 5);
+$('speedM').onclick = () => stepSlider(speedRange, -1);
+$('speedP').onclick = () => stepSlider(speedRange, 1);
+
+// ---------- Media Session (lock-screen controls) ----------
+function updateSession(state){
+  if (!('mediaSession' in navigator)) return;
+  const t = active ? tracks[active.index] : null;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: t ? trackLabel(t) : 'Steady',
+    artist: active ? active.title : 'Steady audiobook',
+    album: t ? `Track ${active.index+1} of ${tracks.length}` : '',
+    artwork: coverUrl ? [{ src: coverUrl, sizes:'512x512', type:'image/jpeg' }] : []
+  });
+  navigator.mediaSession.playbackState = state;
+}
+function updateSessionPosition(){
+  if (!('mediaSession' in navigator) || !('setPositionState' in navigator.mediaSession)) return;
+  if (audio.duration && isFinite(audio.duration)){
+    try { navigator.mediaSession.setPositionState({
+      duration: audio.duration, playbackRate: audio.playbackRate||1, position: audio.currentTime
+    }); } catch(e){}
+  }
+}
+if ('mediaSession' in navigator){
+  navigator.mediaSession.setActionHandler('play', play);
+  navigator.mediaSession.setActionHandler('pause', pause);
+  navigator.mediaSession.setActionHandler('previoustrack', prevTrack);
+  navigator.mediaSession.setActionHandler('nexttrack', () => nextTrack(false));
+  navigator.mediaSession.setActionHandler('seekto', d => { if (d.seekTime!=null) audio.currentTime = d.seekTime; });
+  try { navigator.mediaSession.setActionHandler('seekbackward', () => skip(-15)); } catch(e){}
+  try { navigator.mediaSession.setActionHandler('seekforward', () => skip(15)); } catch(e){}
+}
+
+// ---------- init ----------
+// ---------- UI: info (i) toggles ----------
+document.querySelectorAll('[data-help]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const panel = $(btn.dataset.help); if (!panel) return;
+    const opening = panel.hasAttribute('hidden');
+    panel.toggleAttribute('hidden', !opening);
+    btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+  });
+});
+
+// ---------- tabs (Listen / Shelf live here; Read + Stats are their own pages) + sheets ----------
+function showTab(name){
+  if (name !== 'shelf') name = 'listen';
+  $('viewListen').hidden = name !== 'listen';
+  $('viewShelf').hidden = name !== 'shelf';
+  $('hdrBrand').hidden = name !== 'listen';
+  $('hdrTitle').hidden = name !== 'shelf';
+  document.querySelectorAll('#tabbar .tab').forEach(t => {
+    const on = t.dataset.tab === name;
+    t.classList.toggle('on', on);
+    if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
+  if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#tabbar .tab[data-tab="listen"], #tabbar .tab[data-tab="shelf"]').forEach(t =>
+  t.addEventListener('click', e => { e.preventDefault(); showTab(t.dataset.tab); }));
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.go)));
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+function closeSheets(){ document.querySelectorAll('.sheet-wrap').forEach(w => w.hidden = true); }
+document.querySelectorAll('.sheet-wrap [data-close]').forEach(el => el.addEventListener('click', () => { el.closest('.sheet-wrap').hidden = true; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+$('noiseRow').onclick = () => { $('noiseSheet').hidden = false; };
+$('npMeta').onclick = () => {
+  if (!active) return;
+  renderList(); $('chaptersCard').hidden = false;
+  const cur = $('trackList').querySelector('.current');
+  if (cur) cur.scrollIntoView({ block: 'center' });
+};
+
+// ---------- reading stats (a permanent history that survives book deletion) ----------
+// One 'stats' store: keys 'b:<bookId>' = per-book lifetime stats, 'd:<YYYY-MM-DD>' = daily seconds.
+const STATS_SEED_FLAG = 'steady.statsSeeded';
+function localDayKey(ts){
+  const d = ts ? new Date(ts) : new Date();
+  return 'd:' + d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+let statsPending = { days:{}, books:{} };
+let statsLastFlush = 0;
+async function flushStats(){
+  const days = statsPending.days, books = statsPending.books;
+  if (!Object.keys(days).length && !Object.keys(books).length) return;
+  statsPending = { days:{}, books:{} };
+  statsLastFlush = Date.now();
+  try {
+    for (const k in days){
+      const rec = (await idbGet('stats', k)) || { date:k.slice(2), sec:0 };
+      rec.sec += days[k]; await idbPut('stats', k, rec);
+    }
+    for (const id in books){
+      const key = 'b:'+id;
+      let rec = await idbGet('stats', key);
+      const now = Date.now();
+      if (!rec) rec = { id, title:'', firstAt:now, listenedSec:0, timesFinished:0, genre:null };
+      rec.listenedSec += books[id];
+      rec.lastAt = now;
+      if (active && active.id === id){
+        rec.title = active.title;
+        if (active.genre != null) rec.genre = active.genre;
+        if (active.cover) rec.cover = active.cover;
+        if (bookTotal > 0) rec.durationSec = bookTotal;
+      }
+      await idbPut('stats', key, rec);
+    }
+  } catch(e){ /* stats are best-effort — never let them break playback */ }
+}
+function statsTick(){
+  if (!active || audio.paused) return;   // only count real, active listening time
+  const d = localDayKey();
+  statsPending.days[d] = (statsPending.days[d]||0) + 1;
+  statsPending.books[active.id] = (statsPending.books[active.id]||0) + 1;
+  if (Date.now() - statsLastFlush > 15000) flushStats();
+}
+setInterval(statsTick, 1000);
+window.addEventListener('pagehide', flushStats);
+
+async function markBookFinished(id, title, cover){
+  try {
+    const key = 'b:'+id;
+    let rec = await idbGet('stats', key) || { id, title:title||'', firstAt:Date.now(), listenedSec:0, timesFinished:0, genre:null };
+    rec.finishedAt = Date.now();
+    rec.timesFinished = (rec.timesFinished||0) + 1;
+    if (title) rec.title = title;
+    if (cover) rec.cover = cover;
+    await idbPut('stats', key, rec);
+  } catch(e){}
+}
+
+// One-time: seed history from the current library so the dashboard isn't empty on day one.
+async function seedStats(){
+  try {
+    if (localStorage.getItem(STATS_SEED_FLAG)) return;
+    for (const m of await idbAll('meta')){
+      const key = 'b:'+m.id;
+      if (await idbGet('stats', key)) continue;
+      const dur = (m.durations||[]).reduce((a,b)=>a+(b||0), 0);
+      await idbPut('stats', key, {
+        id:m.id, title:m.title, cover:m.cover||null, genre:m.genre||null,
+        addedAt:m.addedAt||Date.now(), firstAt:m.addedAt||Date.now(),
+        lastAt:m.lastListenedAt||m.addedAt||Date.now(),
+        listenedSec:0, durationSec:dur, timesFinished:0, seeded:true
+      });
+    }
+    localStorage.setItem(STATS_SEED_FLAG, '1');
+  } catch(e){}
+}
+
+// Reclaim storage from half-finished/force-closed imports: delete any chapter records
+// whose book no longer exists in the library (meta is written last, so orphans = junk).
+async function cleanOrphanTracks(){
+  try {
+    const metaIds = new Set((await idbAll('meta')).map(m => m && m.id).filter(Boolean));
+    const keys = await idbKeys('tracks');
+    for (const k of keys){
+      const bookId = String(k).split('#')[0];
+      if (!metaIds.has(bookId)) await idbDel('tracks', k);
+    }
+  } catch(e){}
+}
+
+function initUI(){
+  noiseVol.value = S.noiseVol; $('noiseVolVal').textContent = S.noiseVol+'%'; setP(noiseVol, S.noiseVol);
+  audio.volume = 1;   // loudness is the device's volume; the noise slider sets the mix under the book
+  audio.preservesPitch = true;   // keep voices natural when sped up
+  applyRate();
+  renderNoiseTypes(); paintSpeed(); setPlayIcon(false);
+  $('appVersion').textContent = 'Steady ' + APP_VERSION;
+}
+initUI();
+showTab(location.hash.slice(1) || 'listen');
+updateNowPlaying();
+// Ask the browser to keep our storage persistent (bigger quota, not auto-evicted) —
+// helps large imports fit and protects the library/history from being cleared.
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+
+(async () => {
+  await loadNoiseList();
+  await renderLibrary();
+  if (S.activeId) await openBook(S.activeId);
+  seedStats();          // one-time: pre-fill reading history from the current library
+  cleanOrphanTracks();  // reclaim space from any half-finished imports
+})();
+
+// flush the active book's position when leaving. On Android, swiping the app away often
+// never fires 'pagehide' — 'visibilitychange' to hidden is the last event we reliably get.
+window.addEventListener('pagehide', flushProgress);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushProgress(); });
+document.addEventListener('freeze', flushProgress);
+
+// register the service worker so the app loads offline (no-op when unsupported / file://)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+
+// Read-only bridge for dropbox-sync.js (this whole player is sealed inside one function).
+window.steady = {
+  get active(){ return active; }, get tracks(){ return tracks; }, get isPlaying(){ return isPlaying; },
+  cueTrack, flushProgress
+};
+})();
+</script>
+<script src="dropbox-sync.js"></script>
+<script>
+// nav menu (Audiobook / Reader / Dashboard)
+(function(){
+  const btn = document.getElementById('menuBtn'), ov = document.getElementById('menuOverlay');
+  if (!btn || !ov) return;
+  btn.addEventListener('click', () => { ov.hidden = false; });
+  ov.addEventListener('click', e => { if (e.target === ov) ov.hidden = true; });
+  const seg = document.getElementById('themeSeg');
+  const paintTheme = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === steadyTheme.get()));
+  seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b){ steadyTheme.set(b.dataset.t); paintTheme(); } });
+  paintTheme();
+  ov.querySelectorAll('.menu-item.current').forEach(a => a.addEventListener('click', e => { e.preventDefault(); ov.hidden = true; }));
+})();
+</script>
+</body>
+</html>
