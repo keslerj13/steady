@@ -238,7 +238,7 @@
         <button id="npMeta" class="np-meta" type="button" aria-label="Show chapters"></button>
       </div>
       <div class="np-bookbar" id="bookBarWrap">
-        <div class="np-lbl"><span><i class="dot gilt"></i>Whole book · <span id="bookPct">0%</span></span><span><span id="bookCur">0m</span> · <span id="bookTot"></span></span></div>
+        <div class="np-lbl"><span><i class="dot gilt"></i>Whole book · <span id="bookPct">0%</span></span><span><span id="bookCur">0:00</span> / <span id="bookTot"></span></span></div>
         <div id="bookBar" class="bar"><i id="bookFill"></i></div>
       </div>
       <div class="np-seek">
@@ -395,6 +395,8 @@ const fmt = s => {
 const naturalSort = (a,b) => a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'});
 // set the coloured fill portion of a range slider (0–100)
 const setP = (el, pct) => { const v = Math.max(0, Math.min(100, pct)).toFixed(1) + '%'; el.style.setProperty('--p', v); el.style.setProperty('--pct', v); };
+// whole-book clock: hours:minutes, e.g. 11:29
+const fmtClock = sec => { sec = Math.max(0, Math.floor(sec || 0)); return Math.floor(sec / 3600) + ':' + String(Math.floor(sec % 3600 / 60)).padStart(2,'0'); };
 const fmtHM = sec => { sec = Math.max(0, Math.round(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h}h ${String(m).padStart(2,'0')}m` : `${m}m`; };
 const escH = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SPINES = ['--spine-oxblood','--spine-blue','--spine-sage','--spine-caramel','--spine-rose','--spine-mint'];
@@ -404,7 +406,7 @@ const spineOf = t => { let h = 0; for (const c of (t || 'x')) h = (h * 31 + c.ch
 const LS = 'steady.state.v2';
 // Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
 // at the bottom of the page reflects what's actually live.
-const APP_VERSION = 'v46';
+const APP_VERSION = 'v47';
 const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
 let saveTimer = null;
@@ -1343,8 +1345,8 @@ function updateBookBar(){
   const pct = Math.max(0, Math.min(100, elapsed / bookTotal * 100));
   $('bookFill').style.width = pct.toFixed(2) + '%';
   $('bookPct').textContent = Math.floor(pct) + '%';
-  $('bookCur').textContent = fmtHM(elapsed);
-  $('bookTot').textContent = fmtHM(bookTotal - elapsed) + ' left';
+  $('bookCur').textContent = fmtClock(elapsed);      // listened / whole book, e.g. 11:29 / 12:50
+  $('bookTot').textContent = fmtClock(bookTotal);
 }
 let durToken = 0;
 async function ensureDurations(){
