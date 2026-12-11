@@ -486,7 +486,7 @@ const spineOf = t => { let h = 0; for (const c of (t || 'x')) h = (h * 31 + c.ch
 const LS = 'steady.state.v2';
 // Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
 // at the bottom of the page reflects what's actually live.
-const APP_VERSION = 'v48';
+const APP_VERSION = 'v49';
 const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
 let saveTimer = null;
@@ -2241,7 +2241,8 @@ async function makeByte(){
     byte = { blob: r.blob, name };
     $('byteMake').hidden = true; $('byteShare').hidden = false; $('byteShare').textContent = r.ext === 'mp3' ? 'Share MP3' : 'Share WAV';
     $('byteBar').hidden = true;
-    $('byteStatus').textContent = `Ready: ${fmt(m.end - m.t)}, ${(r.blob.size / 1048576).toFixed(1)} MB` + (r.ext === 'wav' ? '. The MP3 maker didn’t load, so this one is a WAV.' : '');
+    try { $('byteShare').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch(e){}
+    $('byteStatus').textContent = `Your ${r.ext.toUpperCase()} is ready (${fmt(m.end - m.t)}, ${(r.blob.size / 1048576).toFixed(1)} MB). Tap Share ${r.ext.toUpperCase()}, then pick Save to Files or an app.` + (r.ext === 'wav' ? ' The MP3 maker didn’t load, so this one is a WAV.' : '');
   } catch(err){
     $('byteBar').hidden = true;
     $('byteStatus').textContent = 'Couldn’t make the soundbyte: ' + ((err && err.message) || err);
@@ -2252,13 +2253,19 @@ async function makeByte(){
 function setByteProgress(p, msg){ $('byteFill').style.width = Math.round((p || 0) * 100) + '%'; $('byteStatus').textContent = msg || ''; }
 async function shareFile(blob, name){
   const file = new File([blob], name, { type: blob.type });
-  if (navigator.canShare && navigator.canShare({ files: [file] })){
-    try { await navigator.share({ files: [file] }); return; }
-    catch(e){ if (e && e.name === 'AbortError') return; }
+  let canShare = false;
+  try { canShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch(e){}
+  if (canShare){
+    try { await navigator.share({ files: [file], title: name }); $('byteStatus').textContent = 'Shared ' + name; return; }
+    catch(e){
+      if (e && e.name === 'AbortError'){ $('byteStatus').textContent = 'Share closed. Tap Share again whenever you’re ready.'; return; }
+      $('byteStatus').textContent = 'The share sheet didn’t open (' + ((e && e.name) || 'error') + '), so I’m saving it instead.';
+    }
   }
   const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 15000);
+  a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  $('byteStatus').textContent = 'Saved as ' + name + '. On iPhone it’s in Files, in the Downloads folder.';
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 $('byteMake').onclick = makeByte;
 $('byteShare').onclick = () => { if (byte) shareFile(byte.blob, byte.name); };   // a fresh tap, so iOS allows the share sheet
