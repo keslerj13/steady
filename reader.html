@@ -126,6 +126,19 @@
   #tocPanel h2{font:600 16px Georgia,serif; margin:4px 6px 12px;}
   #tocList .tocItem{padding:12px 8px; border-bottom:1px solid var(--rline); cursor:pointer; font-size:15px; line-height:1.35;}
   #tocList .tocItem:active{background:var(--chrome);}
+  /* contents / notes tabs + notes list */
+  .drawerTabs{display:flex; gap:6px; margin:2px 0 12px;}
+  .drawerTabs button{flex:1; border:1px solid var(--rline); background:var(--paper); color:var(--ink); border-radius:9px; padding:9px 0; font:600 14px Georgia,serif; cursor:pointer;}
+  .drawerTabs button.on{border-color:var(--raccent); box-shadow:0 0 0 2px var(--raccent);}
+  .noteItem{display:flex; align-items:flex-start; gap:4px; padding:11px 4px; border-bottom:1px solid var(--rline);}
+  .noteMain{flex:1; min-width:0; cursor:pointer;}
+  .noteWhere{font-size:12px; color:var(--ink-dim);}
+  .noteQuote{font:italic 15px/1.45 Georgia,serif; margin-top:4px; overflow-wrap:anywhere;}
+  .noteText{font-size:14px; margin-top:4px; white-space:pre-wrap; overflow-wrap:anywhere;}
+  .noteBtn{flex:0 0 auto; border:none; background:none; color:var(--ink-dim); font-size:15px; padding:4px 7px; cursor:pointer;}
+  .noteEmpty{color:var(--ink-dim); font-size:14px; padding:18px 6px; line-height:1.45;}
+  #notesExport{width:100%; margin-top:14px;}
+  .excBtns{display:flex; gap:8px;} .excBtns .btn{flex:1;}
 
   /* ---------- image zoom ---------- */
   #zoom{position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center;}
@@ -302,6 +315,7 @@
     <button class="iconbtn" id="btnHome" aria-label="Back to library">‹</button>
     <button class="iconbtn" id="btnToc" aria-label="Table of contents">☰</button>
     <div id="bookTitle"></div>
+    <button class="iconbtn" id="btnMark" aria-label="Bookmark this page">🔖</button>
     <button class="iconbtn" id="btnSearch" aria-label="Search this book">🔍</button>
     <button class="iconbtn" id="btnSettings" aria-label="Display settings">Aa</button>
   </div>
@@ -332,8 +346,9 @@
 <!-- TOC drawer -->
 <div id="tocWrap" class="hidden">
   <div id="tocPanel">
-    <h2>Contents</h2>
+    <div class="drawerTabs"><button id="tabToc" class="on" type="button">Contents</button><button id="tabNotes" type="button">Notes</button></div>
     <div id="tocList"></div>
+    <div id="notesPane" class="hidden"><div id="notesList"></div><button class="btn" id="notesExport" type="button">Export notes</button></div>
   </div>
 </div>
 
@@ -393,7 +408,7 @@
     <div class="excRow"><span>Style</span><div id="excPresets"></div></div>
     <div class="excRow"><span>Background</span><input type="color" id="excBg"></div>
     <div class="excRow"><span>Text</span><input type="color" id="excFg"></div>
-    <button id="excSave" class="btn primary">Save image</button>
+    <div class="excBtns"><button id="excSaveNote" class="btn" type="button">Save to notes</button><button id="excSave" class="btn primary">Save image</button></div>
   </div>
 </div>
 
@@ -1810,6 +1825,7 @@ function openExcerpt(text){
   const sel = window.getSelection(); if (sel) sel.removeAllRanges();
   $('excBg').value = excBg; $('excFg').value = excFg;
   buildExcPresets(); drawExcerpt();
+  $('excSaveNote').textContent = 'Save to notes'; $('excSaveNote').disabled = false;
   $('excWrap').classList.remove('hidden');
 }
 function saveExcerpt(){
@@ -1977,7 +1993,7 @@ $('bmRemove').onclick = async () => {
 $('bmCancel').onclick = () => $('bookMenu').classList.add('hidden');
 $('bookMenu').onclick = e => { if (e.target.id === 'bookMenu') $('bookMenu').classList.add('hidden'); };
 $('modeBtn').onclick = toggleMode;
-$('btnToc').onclick = () => { buildToc(); $('tocWrap').classList.remove('hidden'); };
+$('btnToc').onclick = () => { buildToc(); showDrawerTab('toc'); $('tocWrap').classList.remove('hidden'); };
 $('btnSearch').onclick = () => {
   $('searchWrap').classList.remove('hidden');
   const inp = $('searchInput');
@@ -2029,6 +2045,112 @@ $('excFg').addEventListener('input', e => { excFg = e.target.value; buildExcPres
 $('excSave').onclick = saveExcerpt;
 // keep the floating button glued to the selection while scrolling; hide it on a page flip
 sc.addEventListener('scroll', () => { if (!$('excerptBtn').classList.contains('hidden')) checkSelection(); }, { passive: true });
+
+/* ============================================================
+   Bookmarks + saved excerpts ("Notes"), kept on the book's record (rec.marks)
+   mark: { id, kind:'bm'|'quote', pos, page, where, text?, note, at }
+   ============================================================ */
+const rMarkId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function whereLabel(pos){
+  if (!book) return '';
+  if (pos.pmode === 'image') return 'Page ' + pos.page;
+  const i = pos.chapter || 0;
+  const t = (book.toc || []).find(e => e.idx === i) || (book.toc || []).find(e => e.href && book.spine && book.spine[i] && e.href.split('#')[0] === book.spine[i].href);
+  return (t && t.label ? t.label : 'Chapter ' + (i + 1)) + ' · page ' + pos.page;
+}
+async function editMarks(fn){
+  if (!currentBookId) return [];
+  const rec = await dbGet(currentBookId); if (!rec) return [];
+  if (!Array.isArray(rec.marks)) rec.marks = [];
+  fn(rec.marks, rec);
+  await dbPut(rec);
+  if (currentRec && currentRec.id === rec.id) currentRec.marks = rec.marks;
+  return rec.marks;
+}
+let flashT = null;
+function flashProgress(msg){
+  clearTimeout(flashT);
+  $('progress').textContent = msg;
+  flashT = setTimeout(() => { if (!excerptMode) updateProgress(); }, 2200);
+}
+async function addPageBookmark(){
+  if (!book || excerptMode) return;
+  const pos = currentPosition();
+  await editMarks(ms => ms.push({ id: rMarkId(), kind: 'bm', pos, page: pos.page, where: whereLabel(pos), note: '', at: Date.now() }));
+  flashProgress('Bookmarked page ' + pos.page);
+}
+async function saveQuote(){
+  if (!book || !excText) return;
+  const pos = currentPosition();
+  await editMarks(ms => ms.push({ id: rMarkId(), kind: 'quote', pos, page: pos.page, where: whereLabel(pos), text: excText, note: '', at: Date.now() }));
+  $('excSaveNote').textContent = 'Saved to notes ✓'; $('excSaveNote').disabled = true;
+}
+function sortMarks(ms){
+  return ms.slice().sort((a, b) => ((a.pos && a.pos.overall) || 0) - ((b.pos && b.pos.overall) || 0) || (a.at - b.at));
+}
+function renderNotes(){
+  const list = $('notesList'); list.innerHTML = '';
+  const ms = sortMarks((currentRec && currentRec.marks) || []);
+  $('notesExport').disabled = !ms.length;
+  if (!ms.length){ list.innerHTML = '<div class="noteEmpty">No notes yet. Tap 🔖 to bookmark a page, or use ❝ Excerpt and Save to notes.</div>'; return; }
+  for (const m of ms){
+    const d = document.createElement('div'); d.className = 'noteItem';
+    d.innerHTML = '<div class="noteMain"><div class="noteWhere"></div><div class="noteQuote"></div><div class="noteText"></div></div>'
+      + '<button class="noteBtn" aria-label="Edit note">✎</button><button class="noteBtn" aria-label="Delete">✕</button>';
+    d.querySelector('.noteWhere').textContent = (m.kind === 'quote' ? '❝ ' : '🔖 ') + (m.where || ('Page ' + m.page));
+    const q = d.querySelector('.noteQuote'); if (m.text) q.textContent = '“' + m.text + '”'; else q.remove();
+    const nt = d.querySelector('.noteText'); if (m.note) nt.textContent = m.note; else nt.remove();
+    d.querySelector('.noteMain').onclick = () => { $('tocWrap').classList.add('hidden'); restorePosition(m.pos); };
+    const [eb, xb] = d.querySelectorAll('.noteBtn');
+    eb.onclick = async () => {
+      const v = prompt('Note:', m.note || ''); if (v == null) return;
+      await editMarks(arr => { const x = arr.find(y => y.id === m.id); if (x) x.note = v.trim(); });
+      renderNotes();
+    };
+    xb.onclick = async () => {
+      if (!confirm(m.kind === 'quote' ? 'Delete this excerpt?' : 'Delete this bookmark?')) return;
+      await editMarks(arr => { const i = arr.findIndex(y => y.id === m.id); if (i >= 0) arr.splice(i, 1); });
+      renderNotes();
+    };
+    list.appendChild(d);
+  }
+}
+function notesMarkdown(){
+  const ms = sortMarks((currentRec && currentRec.marks) || []);
+  const head = '# ' + (book.title || 'Notes') + (book.author ? ' by ' + book.author : '') + ': notes';
+  const lines = [head, '', 'Exported from Steady on ' + new Date().toLocaleDateString() + '.', ''];
+  for (const m of ms){
+    if (m.kind === 'quote'){
+      lines.push('> ' + m.text.replace(/\n+/g, ' '), '', '*' + (m.where || 'Page ' + m.page) + '*' + (m.note ? ': ' + m.note.replace(/\n+/g, ' ') : ''), '');
+    } else {
+      lines.push('- Bookmark, ' + (m.where || 'Page ' + m.page) + (m.note ? ': ' + m.note.replace(/\n+/g, ' ') : ''), '');
+    }
+  }
+  return lines.join('\n');
+}
+async function exportNotes(){
+  if (!book) return;
+  const name = String(book.title || 'Book').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) + ' notes.md';
+  const blob = new Blob([notesMarkdown()], { type: 'text/markdown' });
+  const file = new File([blob], name, { type: 'text/markdown' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })){
+    try { await navigator.share({ files: [file] }); return; } catch(e){ if (e && e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+function showDrawerTab(t){
+  $('tabToc').classList.toggle('on', t === 'toc'); $('tabNotes').classList.toggle('on', t === 'notes');
+  $('tocList').classList.toggle('hidden', t !== 'toc');
+  $('notesPane').classList.toggle('hidden', t !== 'notes');
+  if (t === 'notes') renderNotes();
+}
+$('btnMark').onclick = addPageBookmark;
+$('tabToc').onclick = () => showDrawerTab('toc');
+$('tabNotes').onclick = () => showDrawerTab('notes');
+$('notesExport').onclick = exportNotes;
+$('excSaveNote').onclick = saveQuote;
 
 $('ambFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) addAmbient(f); });
 
