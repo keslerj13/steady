@@ -1,12 +1,14 @@
 // Steady service worker — offline support.
 // Bump CACHE whenever the asset list changes to force a clean update.
-const CACHE = 'steady-v47';
+const CACHE = 'steady-v48';
 const ASSETS = [
   './',
   './index.html',
   './reader.html',
   './dashboard.html',
   './dropbox-sync.js',
+  './clip-audio.js',
+  './lame.min.js',
   './steady-theme.css',
   './steady-tokens.css',
   './steady-theme.js',

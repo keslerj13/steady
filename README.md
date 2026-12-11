@@ -36,6 +36,19 @@ continuous background noise on the *same* play/pause button.
   loudness-normalized to the same scale, so the level slider behaves identically and a
   loud file won't blast. Custom noises are saved on-device and removable with their ✕.
 - Book volume + a **0.5×–3× speed slider** that snaps to set steps.
+- **Bookmarks, clips and notes.** Under the transport, **Bookmark** saves your spot in
+  one tap (add a note from the pop-up). **Clip** marks a passage: tap Clip where it
+  starts, keep listening (or drag the clip bar to scrub through the next few minutes),
+  then tap **End clip here**. Clips stop at 5 minutes. **Notes** lists every bookmark and
+  clip for the book; tap one to jump there, or ✎ to edit its note and times.
+  **Export notes** saves them as a Markdown file.
+- **Soundbytes.** In a clip's editor, **Make MP3** cuts the clip out of the chapter on the
+  device (nothing is uploaded) and **Share MP3** sends it to Messages, Files, etc. Long
+  .m4b/.m4a chapters need a browser with WebCodecs (iOS 26 / current Chrome); MP3 works
+  everywhere. MP3 encoding uses LAME (`lame.min.js`, LGPL, https://lame.sourceforge.io).
+- **Reader notes.** In the Reader, 🔖 bookmarks the page, and in ❝ Excerpt mode
+  **Save to notes** keeps the quote with its page. Both appear under ☰ → **Notes**, with
+  **Export notes** (Markdown).
 - Lock-screen / notification controls (play, pause, next, previous), so it keeps
   playing with the screen off.
 - Everything (books, covers, your place in each) is stored on-device in the browser.
@@ -49,6 +62,8 @@ Upload these to the host (the whole set):
 - `index.html` — the audiobook app (home)
 - `reader.html` — the EPUB/PDF reader
 - `dashboard.html` — the stats dashboard
+- `clip-audio.js` — cuts clips into MP3 soundbytes (loaded with the player)
+- `lame.min.js` — the LAME MP3 encoder (LGPL; loaded only when making a soundbyte)
 - `pdf.min.js`, `pdf.worker.min.js` — pdf.js, for reading PDFs (loaded only when a PDF is opened)
 - `manifest.webmanifest` — makes it installable
 - `sw.js` — service worker for offline support

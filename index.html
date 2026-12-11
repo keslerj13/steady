@@ -189,6 +189,41 @@
   .cover-grid img{width:76px; height:76px; object-fit:cover; border-radius:var(--r-cover); border:2px solid transparent; box-shadow:var(--shadow-1); cursor:pointer;}
   .cover-grid img.sel{border-color:var(--accent);}
   .cover-grid .none{color:var(--dim); font-size:13px; padding:8px;}
+  /* ---- bookmarks, clips & notes ---- */
+  .markrow{display:flex; justify-content:center; gap:8px; padding:10px 0 0; flex-wrap:wrap;}
+  .markrow .btn{min-height:38px; font-size:13px;}
+  .markrow .btn.on{background:var(--accent); color:var(--on-accent); border-color:var(--accent);}
+  .count-pill{display:inline-block; min-width:18px; padding:1px 6px; border-radius:var(--r-pill); background:var(--teal-dim); color:var(--accent); font-size:12px; font-variant-numeric:tabular-nums;}
+  .count-pill:empty{display:none;}
+  .clipbar{margin:12px 0 0; padding:12px 14px 14px; background:var(--panel); border:1px solid var(--accent); border-radius:var(--r-md); box-shadow:var(--shadow-1);}
+  .clipbar .range{width:100%; margin:8px 0 0;}
+  .clip-hint{font-size:12px; color:var(--dim); margin-top:4px;}
+  .clip-actions{display:flex; gap:8px; margin-top:10px;}
+  .clip-actions .btn{flex:1; min-height:40px; font-size:14px;}
+  .clip-actions .btn-ghost{flex:0 0 auto;}
+  .marklist{list-style:none; margin:10px 0 0; padding:0 20px 10px; flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;}
+  .marklist li{display:flex; align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid var(--line);}
+  .marklist .mk-ico{flex:none; width:22px; margin-top:2px; color:var(--gilt);}
+  .marklist .mk-main{flex:1; min-width:0; cursor:pointer;}
+  .marklist .mk-when{font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums;}
+  .marklist .mk-note{font-size:15px; color:var(--text); margin-top:2px; white-space:pre-wrap; overflow-wrap:anywhere;}
+  .marklist .mk-note.none{color:var(--dim); font-style:italic;}
+  .marklist .icon-btn{width:36px; height:36px; flex:none;}
+  .marklist .empty{display:block; color:var(--dim); text-align:center; border:0; padding:30px 10px; font-size:14px;}
+  .marks-foot{display:flex; gap:8px; padding:8px 20px calc(10px + var(--safe-bottom));}
+  .marks-foot .btn{flex:1; min-height:40px; font-size:14px;}
+  .mk-times{display:flex; flex-direction:column; gap:8px; margin-top:14px;}
+  .mk-time{display:flex; align-items:center; gap:8px;}
+  .mk-time .lbl{width:54px; font-size:14px; color:var(--dim); flex:none;}
+  .mk-time .val{flex:1; font:500 18px var(--font-display); font-variant-numeric:tabular-nums;}
+  .mk-time .btn{min-height:34px; padding:0 10px; font-size:13px;}
+  .mk-len{font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums;}
+  .mk-note-in{width:100%; box-sizing:border-box; min-height:84px; margin-top:14px; padding:10px 12px; border-radius:var(--r-sm); border:1px solid var(--line2); background:var(--panel2); color:var(--text); font:15px/1.4 var(--font-body); resize:vertical;}
+  .mk-row{display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;}
+  .mk-row .btn{flex:1; min-height:40px; font-size:14px;}
+  .byte-box{margin-top:14px; padding:12px; border-radius:var(--r-sm); background:var(--gilt-dim);}
+  .byte-box .byte-status{font-size:13px; color:var(--dim); margin-top:8px; min-height:1em;}
+  .byte-box .bar{margin-top:8px;}
 </style>
 </head>
 <body class="app">
@@ -257,6 +292,17 @@
     <div class="chnav" id="chNav">
       <button id="prevBtn" class="btn btn-secondary btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM18 5l-9 7 9 7z"/></svg>Prev chapter</button>
       <button id="nextBtn" class="btn btn-secondary btn-sm" type="button">Next chapter<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM6 5l9 7-9 7z"/></svg></button>
+    </div>
+    <div class="markrow" id="markRow">
+      <button id="bmBtn" class="btn btn-secondary btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>Bookmark</button>
+      <button id="clipBtn" class="btn btn-secondary btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.2 8.4L20 18M8.2 15.6L20 6"/></svg><span id="clipBtnLbl">Clip</span></button>
+      <button id="notesBtn" class="btn btn-ghost btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Notes <span id="notesCount" class="count-pill"></span></button>
+    </div>
+    <div class="clipbar" id="clipBar" hidden>
+      <div class="np-lbl"><span><i class="dot gilt"></i>Clip from <span id="clipFrom">0:00</span></span><span><span id="clipLen">0:00</span> of <span id="clipMax">5:00</span> max</span></div>
+      <input id="clipSeek" class="range" type="range" min="0" max="1000" value="0" aria-label="Where the clip ends">
+      <div class="clip-hint">Keep listening, or drag to find the end. Clips stop at 5 minutes.</div>
+      <div class="clip-actions"><button id="clipCancel" class="btn btn-ghost btn-sm" type="button">Cancel</button><button id="clipEnd" class="btn btn-primary btn-sm" type="button">End clip here</button></div>
     </div>
     <button id="noiseRow" class="quickrow" type="button" aria-label="Noise and playback settings">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2l2-5 3 10 3-8 2 5 2-2h4"/></svg>
@@ -376,6 +422,40 @@
   </section>
 </div>
 
+<div id="marksSheet" class="sheet-wrap" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet sheet-tall" aria-label="Notes">
+    <div class="grip"></div>
+    <div class="sheet-head"><div><h2>Notes</h2><div id="marksSub" class="sheet-sub"></div></div><button class="icon-btn quiet" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <ul id="markList" class="marklist"></ul>
+    <div class="marks-foot"><button id="marksExport" class="btn btn-secondary btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Export notes</button></div>
+  </section>
+</div>
+
+<div id="markSheet" class="sheet-wrap" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet" aria-label="Bookmark or clip">
+    <div class="grip"></div>
+    <div class="sheet-head"><div><h2 id="mkTitle">Bookmark</h2><div id="mkSub" class="sheet-sub"></div></div><button class="icon-btn quiet" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sheet-body">
+      <div class="mk-times">
+        <div class="mk-time"><span class="lbl" id="mkStartLbl">At</span><span class="val" id="mkStart">0:00</span><button class="btn btn-secondary" type="button" data-nudge="t" data-by="-5">−5s</button><button class="btn btn-secondary" type="button" data-nudge="t" data-by="5">+5s</button></div>
+        <div class="mk-time" id="mkEndRow"><span class="lbl">End</span><span class="val" id="mkEnd">0:00</span><button class="btn btn-secondary" type="button" data-nudge="end" data-by="-5">−5s</button><button class="btn btn-secondary" type="button" data-nudge="end" data-by="5">+5s</button></div>
+        <div class="mk-len" id="mkLen"></div>
+      </div>
+      <textarea id="mkNote" class="mk-note-in" placeholder="Add a note (optional)" aria-label="Note"></textarea>
+      <div class="mk-row"><button id="mkPlay" class="btn btn-secondary btn-sm" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span id="mkPlayLbl">Play clip</span></button></div>
+      <div class="byte-box" id="byteBox">
+        <div class="eyebrow">soundbyte</div>
+        <div class="mk-row" style="margin-top:6px"><button id="byteMake" class="btn btn-primary btn-sm" type="button">Make MP3</button><button id="byteShare" class="btn btn-primary btn-sm" type="button" hidden>Share MP3</button></div>
+        <div class="bar" id="byteBar" hidden><i id="byteFill"></i></div>
+        <div class="byte-status" id="byteStatus"></div>
+      </div>
+      <div class="mk-row"><button id="mkDelete" class="btn btn-ghost btn-sm" type="button">Delete</button><button id="mkDone" class="btn btn-primary btn-sm" type="button">Done</button></div>
+    </div>
+  </section>
+</div>
+
 <audio id="audio" preload="auto"></audio>
 <audio id="noiseAudio" preload="auto" loop></audio>
 
@@ -406,7 +486,7 @@ const spineOf = t => { let h = 0; for (const c of (t || 'x')) h = (h * 31 + c.ch
 const LS = 'steady.state.v2';
 // Bump this on every deploy (keep it in sync with CACHE in sw.js) so the version shown
 // at the bottom of the page reflects what's actually live.
-const APP_VERSION = 'v47';
+const APP_VERSION = 'v48';
 const defaults = { noiseType:'brown', noiseVol:35, bookVol:100, speed:1, activeId:null };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
 let saveTimer = null;
@@ -953,6 +1033,7 @@ async function openBook(id){
   cueTrack(Math.min(meta.index||0, tracks.length-1), meta.time||0, false);
   paintLibraryActive();
   ensureDurations();   // for the whole-book progress bar
+  if (typeof cancelClip === 'function'){ cancelClip(); paintMarkCount(); }
   if (window.dbxSync) window.dbxSync.bookOpened();   // another device got further? offer to jump there
 }
 
@@ -1315,6 +1396,7 @@ function updateNowPlaying(){
   $('npEmpty').hidden = !!active; $('npBook').hidden = !active;
   $('transport').classList.toggle('resting', !active);
   $('restingNote').hidden = !!active; $('chNav').hidden = !active;
+  $('markRow').hidden = !active; if (!active) $('clipBar').hidden = true;
   if (!active){ $('bookBarWrap').hidden = true; $('coverPanel').hidden = true; $('chaptersCard').hidden = true; }
   updateNoiseRow();
   updateSession('paused');
@@ -1419,8 +1501,9 @@ function navPrev(){
   offerNavUndo();
 }
 let toastTimer = null;
-function showToast(msg, onUndo, ms){
+function showToast(msg, onUndo, ms, label){
   $('toastMsg').textContent = msg;
+  $('toastUndo').textContent = label || 'Undo';
   $('toastUndo').hidden = !onUndo;
   $('toastUndo').onclick = () => { hideToast(); if (onUndo) onUndo(); };
   $('toast').hidden = false;
@@ -1971,6 +2054,255 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// ---------- bookmarks, clips & notes ----------
+// Saved on the book's own meta record (active.marks), so they travel with Export backup and
+// disappear with the book. A mark: { id, kind:'bm'|'clip', ch, t, end?, note, label, at }.
+// Clips stay inside one chapter and are capped at 5 minutes.
+const MAX_CLIP = 300;
+const markId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function marksOf(){ if (!active) return []; if (!Array.isArray(active.marks)) active.marks = []; return active.marks; }
+const findMark = id => marksOf().find(m => m.id === id);
+function sortedMarks(){ return marksOf().slice().sort((a, b) => (a.ch - b.ch) || (a.t - b.t)); }
+async function saveMarks(){
+  if (!active) return;
+  clearTimeout(progTimer); progTimer = null;
+  await idbPut('meta', active.id, active).catch(() => {});
+  paintMarkCount();
+}
+function paintMarkCount(){ $('notesCount').textContent = active && marksOf().length ? marksOf().length : ''; }
+function chapterDurOf(i){
+  if (active && i === active.index && audio.duration && isFinite(audio.duration)) return audio.duration;
+  return ((active && active.durations) || [])[i] || 0;
+}
+// play from a spot without the "rewind 15s after a pause" smart resume kicking in
+function playFrom(ch, t){
+  if (!active) return;
+  lastListenAt = Date.now();
+  if (ch !== active.index) cueTrack(ch, t, true);
+  else { audio.currentTime = t; play(); }
+}
+
+// ---- bookmark: one tap ----
+function addBookmark(){
+  if (!active || !tracks.length) return;
+  const m = { id: markId(), kind: 'bm', ch: active.index, t: audio.currentTime || 0, note: '', label: trackLabel(tracks[active.index]), at: Date.now() };
+  marksOf().push(m); saveMarks();
+  showToast(`Bookmarked ${fmt(m.t)} in Chapter ${m.ch + 1}`, () => openMarkEditor(m.id), 8000, 'Add note');
+}
+
+// ---- clip: tap to start, listen or drag, tap to end ----
+let clip = null, clipSeeking = false, clipSeekAt = 0;
+function startClip(){
+  if (!active || !tracks.length) return;
+  if (clip){ cancelClip(); return; }
+  const start = audio.currentTime || 0, d = chapterDurOf(active.index);
+  const max = d ? Math.min(start + MAX_CLIP, d) : start + MAX_CLIP;
+  if (max - start < 1){ showToast('That’s the very end of the chapter, so there’s nothing to clip', null, 5000); return; }
+  clip = { ch: active.index, start, max };
+  $('clipFrom').textContent = fmt(start);
+  $('clipMax').textContent = fmt(max - start);
+  $('clipBar').hidden = false;
+  $('clipBtn').classList.add('on'); $('clipBtnLbl').textContent = 'Clipping';
+  paintClip();
+}
+function cancelClip(){
+  clip = null; clipSeeking = false;
+  $('clipBar').hidden = true;
+  $('clipBtn').classList.remove('on'); $('clipBtnLbl').textContent = 'Clip';
+}
+function paintClip(){
+  if (!clip) return;
+  const span = clip.max - clip.start;
+  const len = Math.max(0, Math.min(audio.currentTime || 0, clip.max) - clip.start);
+  $('clipLen').textContent = fmt(len);
+  if (!clipSeeking){ const pct = span ? len / span * 100 : 0; $('clipSeek').value = Math.round(pct * 10); setP($('clipSeek'), pct); }
+}
+function endClip(endT, capped){
+  if (!clip) return;
+  const c = clip;
+  if (!(endT > c.start + 0.5)){ showToast('Move past the start of the clip first', null, 4000); return; }
+  const m = { id: markId(), kind: 'clip', ch: c.ch, t: c.start, end: Math.min(endT, c.max), note: '', label: trackLabel(tracks[c.ch]), at: Date.now() };
+  cancelClip();
+  marksOf().push(m); saveMarks();
+  openMarkEditor(m.id, capped ? 'Clips stop at 5 minutes, so this one ends there.' : '');
+}
+$('clipSeek').addEventListener('input', () => {
+  if (!clip) return;
+  clipSeeking = true;
+  const v = +$('clipSeek').value / 1000, t = clip.start + v * (clip.max - clip.start);
+  setP($('clipSeek'), v * 100);
+  $('clipLen').textContent = fmt(t - clip.start);
+  // scrub: move the audio along with the finger (a few times a second) so she can hear where she is
+  if (Date.now() - clipSeekAt > 150){ clipSeekAt = Date.now(); audio.currentTime = t; }
+});
+$('clipSeek').addEventListener('change', () => {
+  if (!clip) return;
+  const v = +$('clipSeek').value / 1000;
+  audio.currentTime = clip.start + v * (clip.max - clip.start);
+  clipSeeking = false; saveProgress();
+});
+
+// one timeupdate hook for the clip bar and for clip previews
+let previewStop = null;   // { ch, end }: pause when a "Play clip" reaches its end
+audio.addEventListener('timeupdate', () => {
+  const t = audio.currentTime || 0;
+  if (previewStop && active && active.index === previewStop.ch && t >= previewStop.end){ previewStop = null; pause(); }
+  if (clip){
+    if (!active || active.index !== clip.ch){ cancelClip(); showToast('Clip cancelled: the chapter changed', null, 5000); return; }
+    if (!clipSeeking && !audio.paused && t >= clip.max - 0.05){ pause(); endClip(clip.max, clip.max - clip.start >= MAX_CLIP - 0.5); return; }
+    paintClip();
+  }
+});
+audio.addEventListener('seeked', () => { if (clip && !clipSeeking) paintClip(); });
+
+// ---- the bookmark / clip editor ----
+let editId = null, noteT = null;
+function openMarkEditor(id, notice){
+  const m = findMark(id); if (!m) return;
+  editId = id; previewStop = null;
+  closeSheets();
+  const isClip = m.kind === 'clip';
+  $('mkTitle').textContent = isClip ? 'Clip' : 'Bookmark';
+  $('mkSub').textContent = `Chapter ${m.ch + 1}` + (m.label ? ' · ' + m.label : '');
+  $('mkStartLbl').textContent = isClip ? 'Start' : 'At';
+  $('mkEndRow').hidden = !isClip;
+  $('byteBox').hidden = !isClip;
+  $('mkPlayLbl').textContent = isClip ? 'Play clip' : 'Play from here';
+  $('mkNote').value = m.note || '';
+  resetByte(notice);
+  paintMarkTimes();
+  $('markSheet').hidden = false;
+}
+function paintMarkTimes(){
+  const m = findMark(editId); if (!m) return;
+  $('mkStart').textContent = fmt(m.t);
+  if (m.kind === 'clip'){
+    $('mkEnd').textContent = fmt(m.end);
+    $('mkLen').textContent = `${fmt(m.end - m.t)} long · up to 5:00`;
+  } else $('mkLen').textContent = '';
+}
+document.querySelectorAll('#markSheet [data-nudge]').forEach(b => b.addEventListener('click', () => {
+  const m = findMark(editId); if (!m) return;
+  const by = +b.dataset.by, d = chapterDurOf(m.ch) || Infinity;
+  if (b.dataset.nudge === 't'){
+    const lo = m.kind === 'clip' ? Math.max(0, m.end - MAX_CLIP) : 0;
+    const hi = m.kind === 'clip' ? m.end - 1 : d;
+    m.t = Math.max(lo, Math.min(hi, m.t + by));
+  } else {
+    m.end = Math.max(m.t + 1, Math.min(m.t + MAX_CLIP, d, m.end + by));
+  }
+  resetByte(); paintMarkTimes(); saveMarks();
+}));
+function commitNote(){
+  clearTimeout(noteT); noteT = null;
+  const m = findMark(editId); if (!m) return;
+  const v = $('mkNote').value.trim();
+  if (v !== (m.note || '')){ m.note = v; saveMarks(); }
+}
+$('mkNote').addEventListener('input', () => { clearTimeout(noteT); noteT = setTimeout(commitNote, 600); });
+$('mkNote').addEventListener('blur', commitNote);
+$('mkPlay').onclick = () => {
+  const m = findMark(editId); if (!m) return;
+  previewStop = m.kind === 'clip' ? { ch: m.ch, end: m.end } : null;
+  playFrom(m.ch, m.t);
+};
+$('mkDone').onclick = () => { commitNote(); $('markSheet').hidden = true; editId = null; };
+$('mkDelete').onclick = () => {
+  const m = findMark(editId); if (!m) return;
+  const i = active.marks.indexOf(m); if (i < 0) return;
+  active.marks.splice(i, 1); saveMarks();
+  $('markSheet').hidden = true; editId = null;
+  showToast(m.kind === 'clip' ? 'Clip deleted' : 'Bookmark deleted', () => { marksOf().push(m); saveMarks(); }, 8000);
+};
+// closing the editor any other way still keeps the note
+document.querySelectorAll('#markSheet [data-close]').forEach(el => el.addEventListener('click', commitNote));
+
+// ---- soundbyte: cut the clip to an MP3 on the device ----
+let byte = null, byteBusy = false;
+function resetByte(msg){
+  byte = null;
+  $('byteMake').hidden = false; $('byteMake').disabled = byteBusy;
+  $('byteShare').hidden = true; $('byteBar').hidden = true;
+  $('byteStatus').textContent = msg || '';
+}
+const safeName = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+async function makeByte(){
+  const m = findMark(editId); if (!m || m.kind !== 'clip' || byteBusy) return;
+  if (!window.steadyClip){ $('byteStatus').textContent = 'The clip tool didn’t load. Reload Steady and try again.'; return; }
+  byteBusy = true; $('byteMake').disabled = true; $('byteBar').hidden = false; setByteProgress(0, 'Reading the audio…');
+  const id = m.id, book = active;
+  try {
+    const t = tracks[m.ch];
+    let dur = chapterDurOf(m.ch);
+    if (!dur) dur = await probeDuration(t.url);
+    const r = await steadyClip.makeSoundbyte(t.blob, m.t, m.end, dur, (p, msg) => setByteProgress(p, msg));
+    if (editId !== id || active !== book) return;          // she moved on meanwhile
+    const name = `${safeName(book.title)} - Ch ${m.ch + 1} - ${fmt(m.t).replace(/:/g, '.')}.${r.ext}`;
+    byte = { blob: r.blob, name };
+    $('byteMake').hidden = true; $('byteShare').hidden = false; $('byteShare').textContent = r.ext === 'mp3' ? 'Share MP3' : 'Share WAV';
+    $('byteBar').hidden = true;
+    $('byteStatus').textContent = `Ready: ${fmt(m.end - m.t)}, ${(r.blob.size / 1048576).toFixed(1)} MB` + (r.ext === 'wav' ? '. The MP3 maker didn’t load, so this one is a WAV.' : '');
+  } catch(err){
+    $('byteBar').hidden = true;
+    $('byteStatus').textContent = 'Couldn’t make the soundbyte: ' + ((err && err.message) || err);
+  } finally {
+    byteBusy = false; $('byteMake').disabled = false;
+  }
+}
+function setByteProgress(p, msg){ $('byteFill').style.width = Math.round((p || 0) * 100) + '%'; $('byteStatus').textContent = msg || ''; }
+async function shareFile(blob, name){
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })){
+    try { await navigator.share({ files: [file] }); return; }
+    catch(e){ if (e && e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+}
+$('byteMake').onclick = makeByte;
+$('byteShare').onclick = () => { if (byte) shareFile(byte.blob, byte.name); };   // a fresh tap, so iOS allows the share sheet
+
+// ---- the Notes list for this book ----
+const ICON_BM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>';
+const ICON_CLIP = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.2 8.4L20 18M8.2 15.6L20 6"/></svg>';
+const ICON_EDIT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
+const markWhen = m => `Chapter ${m.ch + 1} · ` + (m.kind === 'clip' ? `${fmt(m.t)} to ${fmt(m.end)} (${fmt(m.end - m.t)})` : fmt(m.t));
+function renderMarks(){
+  const ul = $('markList'); ul.innerHTML = '';
+  $('marksSub').textContent = active ? active.title : '';
+  const list = sortedMarks();
+  $('marksExport').disabled = !list.length;
+  if (!list.length){ ul.innerHTML = '<li class="empty">No bookmarks or clips yet. Tap Bookmark to save your spot, or Clip to mark a passage.</li>'; return; }
+  for (const m of list){
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="mk-ico">${m.kind === 'clip' ? ICON_CLIP : ICON_BM}</span><div class="mk-main"><div class="mk-when"></div><div class="mk-note"></div></div><button class="icon-btn quiet" type="button" aria-label="Edit">${ICON_EDIT}</button>`;
+    li.querySelector('.mk-when').textContent = markWhen(m);
+    const nt = li.querySelector('.mk-note');
+    nt.textContent = m.note || (m.kind === 'clip' ? 'Clip, no note' : 'Bookmark, no note');
+    if (!m.note) nt.classList.add('none');
+    li.querySelector('.mk-main').onclick = () => { closeSheets(); lastListenAt = Date.now(); cueTrack(m.ch, m.t, isPlaying); };
+    li.querySelector('button').onclick = () => openMarkEditor(m.id);
+    ul.appendChild(li);
+  }
+}
+function marksMarkdown(){
+  const lines = [`# ${active.title}: notes`, '', `Exported from Steady on ${new Date().toLocaleDateString()}.`];
+  let ch = -1;
+  for (const m of sortedMarks()){
+    if (m.ch !== ch){ ch = m.ch; lines.push('', `## Chapter ${m.ch + 1}` + (m.label ? ` · ${m.label}` : ''), ''); }
+    const when = m.kind === 'clip' ? `${fmt(m.t)} to ${fmt(m.end)}` : fmt(m.t);
+    lines.push(`- **${when}** ${m.kind === 'clip' ? 'Clip' : 'Bookmark'}` + (m.note ? `: ${m.note.replace(/\n+/g, ' ')}` : ''));
+  }
+  return lines.join('\n') + '\n';
+}
+$('bmBtn').onclick = addBookmark;
+$('clipBtn').onclick = startClip;
+$('clipCancel').onclick = cancelClip;
+$('clipEnd').onclick = () => { if (clip) endClip(Math.min(audio.currentTime || 0, clip.max), false); };
+$('notesBtn').onclick = () => { if (!active) return; renderMarks(); $('marksSheet').hidden = false; };
+$('marksExport').onclick = () => { if (active && marksOf().length) shareFile(new Blob([marksMarkdown()], { type: 'text/markdown' }), `${safeName(active.title)} notes.md`); };
+
 // Read-only bridge for dropbox-sync.js (this whole player is sealed inside one function).
 window.steady = {
   get active(){ return active; }, get tracks(){ return tracks; }, get isPlaying(){ return isPlaying; },
@@ -1978,6 +2310,7 @@ window.steady = {
 };
 })();
 </script>
+<script src="clip-audio.js"></script>
 <script src="dropbox-sync.js"></script>
 <script>
 // nav menu (Audiobook / Reader / Dashboard)
