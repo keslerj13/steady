@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#F4EDE0" />
 <link rel="stylesheet" href="steady-tokens.css" />
 <script src="steady-theme.js"></script>
+<script src="steady-time.js"></script>
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -273,11 +274,11 @@
         <button id="npMeta" class="np-meta" type="button" aria-label="Show chapters"></button>
       </div>
       <div class="np-bookbar" id="bookBarWrap">
-        <div class="np-lbl"><span><i class="dot gilt"></i>Whole book · <span id="bookPct">0%</span></span><span><span id="bookCur">0:00</span> / <span id="bookTot"></span></span></div>
+        <div class="np-lbl"><span><i class="dot gilt"></i>Whole book · <span id="bookPct">0%</span></span><span><span id="bookCur">00:00:00</span> / <span id="bookTot"></span></span></div>
         <div id="bookBar" class="bar"><i id="bookFill"></i></div>
       </div>
       <div class="np-seek">
-        <label for="seek" class="np-lbl"><span><i class="dot teal"></i>This chapter</span><span><span id="tCur">0:00</span> / <span id="tDur">0:00</span></span></label>
+        <label for="seek" class="np-lbl"><span><i class="dot teal"></i>This chapter</span><span><span id="tCur">00:00:00</span> / <span id="tDur">00:00:00</span></span></label>
         <input id="seek" class="range" type="range" min="0" max="1000" value="0" aria-label="Chapter position">
       </div>
     </div>
@@ -299,7 +300,7 @@
       <button id="notesBtn" class="btn btn-ghost btn-sm" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Notes <span id="notesCount" class="count-pill"></span></button>
     </div>
     <div class="clipbar" id="clipBar" hidden>
-      <div class="np-lbl"><span><i class="dot gilt"></i>Clip from <span id="clipFrom">0:00</span></span><span><span id="clipLen">0:00</span> of <span id="clipMax">5:00</span> max</span></div>
+      <div class="np-lbl"><span><i class="dot gilt"></i>Clip from <span id="clipFrom">00:00:00</span></span><span><span id="clipLen">00:00:00</span> of <span id="clipMax">00:05:00</span> max</span></div>
       <input id="clipSeek" class="range" type="range" min="0" max="1000" value="0" aria-label="Where the clip ends">
       <div class="clip-hint">Keep listening, or drag to find the end. Clips stop at 5 minutes.</div>
       <div class="clip-actions"><button id="clipCancel" class="btn btn-ghost btn-sm" type="button">Cancel</button><button id="clipEnd" class="btn btn-primary btn-sm" type="button">End clip here</button></div>
@@ -439,8 +440,8 @@
     <div class="sheet-head"><div><h2 id="mkTitle">Bookmark</h2><div id="mkSub" class="sheet-sub"></div></div><button class="icon-btn quiet" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="sheet-body">
       <div class="mk-times">
-        <div class="mk-time"><span class="lbl" id="mkStartLbl">At</span><span class="val" id="mkStart">0:00</span><button class="btn btn-secondary" type="button" data-nudge="t" data-by="-5">−5s</button><button class="btn btn-secondary" type="button" data-nudge="t" data-by="5">+5s</button></div>
-        <div class="mk-time" id="mkEndRow"><span class="lbl">End</span><span class="val" id="mkEnd">0:00</span><button class="btn btn-secondary" type="button" data-nudge="end" data-by="-5">−5s</button><button class="btn btn-secondary" type="button" data-nudge="end" data-by="5">+5s</button></div>
+        <div class="mk-time"><span class="lbl" id="mkStartLbl">At</span><span class="val" id="mkStart">00:00:00</span><button class="btn btn-secondary" type="button" data-nudge="t" data-by="-5">−5s</button><button class="btn btn-secondary" type="button" data-nudge="t" data-by="5">+5s</button></div>
+        <div class="mk-time" id="mkEndRow"><span class="lbl">End</span><span class="val" id="mkEnd">00:00:00</span><button class="btn btn-secondary" type="button" data-nudge="end" data-by="-5">−5s</button><button class="btn btn-secondary" type="button" data-nudge="end" data-by="5">+5s</button></div>
         <div class="mk-len" id="mkLen"></div>
       </div>
       <textarea id="mkNote" class="mk-note-in" placeholder="Add a note (optional)" aria-label="Note"></textarea>
@@ -465,19 +466,11 @@
 
 // ---------- tiny helpers ----------
 const $ = id => document.getElementById(id);
-const fmt = s => {
-  if (!isFinite(s) || s < 0) s = 0;
-  s = Math.floor(s);
-  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
-  return h ? `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`
-           : `${m}:${String(sec).padStart(2,'0')}`;
-};
+// every time and length on screen reads HH:MM:SS (see steady-time.js)
+const fmt = window.steadyHMS;
 const naturalSort = (a,b) => a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'});
 // set the coloured fill portion of a range slider (0–100)
 const setP = (el, pct) => { const v = Math.max(0, Math.min(100, pct)).toFixed(1) + '%'; el.style.setProperty('--p', v); el.style.setProperty('--pct', v); };
-// whole-book clock: hours:minutes, e.g. 11:29
-const fmtClock = sec => { sec = Math.max(0, Math.floor(sec || 0)); return Math.floor(sec / 3600) + ':' + String(Math.floor(sec % 3600 / 60)).padStart(2,'0'); };
-const fmtHM = sec => { sec = Math.max(0, Math.round(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h}h ${String(m).padStart(2,'0')}m` : `${m}m`; };
 const escH = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SPINES = ['--spine-oxblood','--spine-blue','--spine-sage','--spine-caramel','--spine-rose','--spine-mint'];
 const spineOf = t => { let h = 0; for (const c of (t || 'x')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `var(${SPINES[h % SPINES.length]})`; };
@@ -1108,7 +1101,7 @@ function renderRowProgress(li, m){
   if (info && info.total > 0){
     if (bbar) bbar.style.display = '';
     if (fill) fill.style.width = Math.max(0, Math.min(100, info.elapsed / info.total * 100)).toFixed(1) + '%';
-    prog.textContent = `Chapter ${(m.index||0)+1} of ${m.count} · ${fmtHM(info.elapsed)} / ${fmtHM(info.total)}`;
+    prog.textContent = `Chapter ${(m.index||0)+1} of ${m.count} · ${fmt(info.elapsed)} / ${fmt(info.total)}`;
     const st = li.querySelector('.bstat');
     if (st && !(active && m.id === active.id)){
       const done = info.elapsed / info.total > 0.995;
@@ -1227,7 +1220,7 @@ const TICK = '<svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill=
 function updateChSub(){
   if (!active){ $('chSub').textContent = ''; return; }
   let s = `${active.title} · ${active.index+1} of ${tracks.length}`;
-  if (bookTotal > 0) s += ` · ${fmtHM(bookTotal - ((bookOffsets[active.index]||0) + (audio.currentTime||0)))} left`;
+  if (bookTotal > 0) s += ` · ${fmt(bookTotal - ((bookOffsets[active.index]||0) + (audio.currentTime||0)))} left`;
   $('chSub').textContent = s;
 }
 function renderList(){
@@ -1427,8 +1420,8 @@ function updateBookBar(){
   const pct = Math.max(0, Math.min(100, elapsed / bookTotal * 100));
   $('bookFill').style.width = pct.toFixed(2) + '%';
   $('bookPct').textContent = Math.floor(pct) + '%';
-  $('bookCur').textContent = fmtClock(elapsed);      // listened / whole book, e.g. 11:29 / 12:50
-  $('bookTot').textContent = fmtClock(bookTotal);
+  $('bookCur').textContent = fmt(elapsed);      // listened / whole book, e.g. 11:29:04 / 12:50:17
+  $('bookTot').textContent = fmt(bookTotal);
 }
 let durToken = 0;
 async function ensureDurations(){
@@ -2178,7 +2171,7 @@ function paintMarkTimes(){
   $('mkStart').textContent = fmt(m.t);
   if (m.kind === 'clip'){
     $('mkEnd').textContent = fmt(m.end);
-    $('mkLen').textContent = `${fmt(m.end - m.t)} long · up to 5:00`;
+    $('mkLen').textContent = `${fmt(m.end - m.t)} long · up to 00:05:00`;
   } else $('mkLen').textContent = '';
 }
 document.querySelectorAll('#markSheet [data-nudge]').forEach(b => b.addEventListener('click', () => {
