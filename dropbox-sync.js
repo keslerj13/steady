@@ -170,8 +170,7 @@
 
   // ---------- pull (Dropbox → this device) ----------
   let offer = null;
-  const fmtT = s => { s = Math.floor(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  const fmtT = s => window.steadyHMS(s);   // HH:MM:SS, same as everywhere else
   const ago = ms => { const m = Math.round((Date.now() - ms) / 60000);
     return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' days ago'; };
   async function bookOpened(){

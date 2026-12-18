@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#F4EDE0">
 <link rel="stylesheet" href="steady-theme.css">
 <script src="steady-theme.js"></script>
+<script src="steady-time.js"></script>
 <title>Steady — Dashboard</title>
 <style>
   /* Colours, type, spacing from steady-theme.css ("Lamplit Library"). */
@@ -121,8 +122,9 @@ function getAllKV(db, store){
 }
 
 /* ---- helpers ---- */
-function fmtHM(sec){ sec = Math.round(sec||0); const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60); if (h) return h + 'h ' + m + 'm'; if (m) return m + 'm'; return sec + 's'; }
-function fmtMS(sec){ sec = Math.round(sec||0); if (sec < 60) return sec + 's'; const m = Math.floor(sec/60), s = sec%60; return m + 'm ' + String(s).padStart(2,'0') + 's'; }
+// every time and length reads HH:MM:SS (see steady-time.js)
+const fmtHM = sec => window.steadyHMS(Math.round(sec || 0));
+const fmtMS = fmtHM;
 const DKEY = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 const dayNum = s => { const [y,mo,da] = s.split('-').map(Number); return Math.floor(Date.UTC(y, mo-1, da) / 86400000); };
 const WD = ['Su','Mo','Tu','We','Th','Fr','Sa'];
